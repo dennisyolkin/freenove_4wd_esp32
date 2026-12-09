@@ -1,0 +1,7 @@
+# Project-wide default configuration.
+# Values here are applied when `sdkconfig` is (re)generated.
+# Keep `sdkconfig` itself out of git; change settings here or via `idf.py menuconfig`
+# and copy the relevant lines back into this file.
+
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

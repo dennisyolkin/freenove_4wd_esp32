@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project
+
+Firmware for the Freenove 4WD Car Kit for ESP32 (ESP32-WROVER), written in C with ESP-IDF v6.1.
+See `README.md` for the hardware list and roadmap.
+
+## Working rules — this is an educational project
+
+- **Never build the whole application in one go.** Work only on the step the user explicitly names.
+- **Plan before code.** For every new step, first present the plan and the implementation options
+  (with trade-offs and a recommendation), then wait for the user's agreement before writing code.
+- **Small increments.** Each step should leave the project building and runnable on the car.
+- **Explain as you go.** Briefly explain the ESP-IDF / FreeRTOS / hardware concepts behind non-obvious code.
+- Do not add features, components or dependencies that the current step does not need.
+- Keep `README.md` (roadmap checkboxes, structure, pinout) up to date when a step is completed.
+
+## Code conventions
+
+- C (ESP-IDF style): `snake_case`, 4-space indent, braces on their own line for functions.
+- One module per hardware feature / subsystem; keep `main.c` thin (init + wiring).
+- Reusable drivers go into `components/<name>/` with a public header in `include/`.
+- Log with `ESP_LOGx` and a per-file `TAG`; check errors with `ESP_ERROR_CHECK` or return `esp_err_t`.
+- No magic numbers: pins, I²C addresses and channels are named constants (or Kconfig options) in one place.
+- Secrets (Wi-Fi credentials) never go into committed files.
+- Web UI (once chosen): well-structured, readable source — not a single inline HTML file.
+
+## Build
+
+```bash
+source ~/.espressif/tools/activate_idf_v6.1.sh
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+- `sdkconfig` is generated and git-ignored; persistent settings go into `sdkconfig.defaults`.
+- Verify that `idf.py build` succeeds after every change.
+
+## Hardware reference
+
+The vendor tutorial (Arduino sketches, schematic, datasheets) is in `../tutorial/`.
+Use it to look up pins and I²C addresses; verify against the schematic, since sketches differ between kit revisions.
