@@ -27,6 +27,19 @@ See `README.md` for the hardware list and roadmap.
 - Secrets (Wi-Fi credentials) never go into committed files.
 - Web UI (once chosen): well-structured, readable source — not a single inline HTML file.
 
+## Agreed decisions
+
+- **Networking:** Wi-Fi station mode only (joins the home network); no AP mode for now.
+  Credentials and hostname come from Kconfig (`main/Kconfig.projbuild`, `CONFIG_MINICAR_*`).
+- **Discovery:** mDNS hostname `minicar` → `http://minicar.local`.
+- **Web UI:** Vite + Preact + `@preact/signals` + TypeScript + plain CSS, in `web/`.
+  Built into a few gzipped files and embedded into the firmware (`EMBED_FILES`);
+  the web build is triggered from CMake, so `idf.py build` needs Node.js.
+- **Flash layout:** custom `partitions.csv` — two 1920 KB OTA slots (no factory app) + 64 KB coredump;
+  bootloader app rollback is enabled. When OTA is implemented, the app must call
+  `esp_ota_mark_app_valid_cancel_rollback()` once it is healthy.
+- **Car API:** REST (`/api/...`) for one-off actions, WebSocket for live control and telemetry.
+
 ## Build
 
 ```bash

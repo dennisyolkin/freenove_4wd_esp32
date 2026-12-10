@@ -15,9 +15,13 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 ## Roadmap
 
 - [x] **Scaffold** — empty ESP-IDF project, README, CLAUDE.md
-- [ ] **Frontend stack** — choose technologies for the web UI (structured, readable code — not a single HTML file)
+- [x] **Frontend stack** — Vite + Preact + Signals + TypeScript, embedded gzipped into the firmware
 - [ ] **Connectivity** — Wi-Fi connection, HTTP server, basic web page
+  - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
+  - [ ] HTTP server + `/api/status`
+  - [ ] Web app skeleton, built and embedded by CMake
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
+- [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
@@ -41,15 +45,40 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 Exact pin assignments and I²C addresses are documented as each module is implemented
 (source: the vendor tutorial and schematic).
 
+## Flash layout
+
+The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
+([`partitions.csv`](partitions.csv)), so enabling OTA later won't require re-flashing over USB:
+
+| Offset | Size | Partition | Purpose |
+|---|---|---|---|
+| `0x1000` | — | bootloader | Picks which app slot to boot (app rollback enabled) |
+| `0x8000` | — | partition table | This layout |
+| `0x9000` | 24 KB | `nvs` | Key-value storage (Wi-Fi calibration, settings) |
+| `0xF000` | 8 KB | `otadata` | Which OTA slot is active |
+| `0x11000` | 4 KB | `phy_init` | RF calibration data |
+| `0x20000` | 1920 KB | `ota_0` | App slot A (USB flashing writes here) |
+| `0x200000` | 1920 KB | `ota_1` | App slot B |
+| `0x3E0000` | 64 KB | `coredump` | Crash dumps (reserved, not enabled yet) |
+
+> [!IMPORTANT]
+> The bootloader and partition table can only be changed over USB. After changing either one,
+> do a clean flash: `idf.py -p <PORT> erase-flash flash`.
+
 ## Project structure
 
 ```text
 .
 ├── CMakeLists.txt        # Top-level ESP-IDF project file
 ├── sdkconfig.defaults    # Committed default configuration (sdkconfig itself is generated)
+├── partitions.csv        # Flash layout (OTA-ready)
 ├── main/
 │   ├── CMakeLists.txt    # Component registration for the app
-│   └── main.c            # app_main() entry point
+│   ├── Kconfig.projbuild # "Minicar configuration" menu (Wi-Fi, hostname)
+│   ├── idf_component.yml # External components (mDNS)
+│   ├── main.c            # app_main(): system init, wires modules together
+│   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
+│   └── discovery.c/.h    # mDNS announcement (<hostname>.local)
 ├── README.md
 └── CLAUDE.md             # Guidance for the AI pair-programmer
 ```
@@ -62,6 +91,18 @@ The layout will grow (e.g. `components/` for drivers, a folder for the web UI) a
 
 - [ESP-IDF v6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/index.html)
 - USB driver for the board's CH340 USB-serial chip (if your OS does not include it)
+
+### Configure Wi-Fi
+
+The car joins your existing Wi-Fi network. Credentials are set in menuconfig and stored in the
+git-ignored `sdkconfig` file, so they never end up in the repository:
+
+```bash
+idf.py menuconfig
+```
+
+Go to **Minicar configuration → Wi-Fi**, enter the SSID and password, then save and exit.
+Under **Minicar configuration → Hostname** you can change the network name (default `minicar`).
 
 ### Build and flash
 
@@ -76,13 +117,16 @@ idf.py -p <PORT> flash monitor
 On macOS the port usually looks like `/dev/cu.usbserial-XXXX` or `/dev/cu.wchusbserial-XXXX`.
 Exit the serial monitor with `Ctrl+]`.
 
-### Configuration
-
-Default settings live in `sdkconfig.defaults`. To change settings interactively:
+Once connected, the log shows the car's IP address, and it is reachable as `minicar.local`:
 
 ```bash
-idf.py menuconfig
+ping minicar.local
 ```
+
+### Configuration
+
+Project-wide defaults live in `sdkconfig.defaults`; personal settings (like Wi-Fi credentials)
+stay in the generated `sdkconfig`.
 
 ## References
 

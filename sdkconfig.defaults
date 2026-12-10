@@ -5,3 +5,12 @@
 
 CONFIG_IDF_TARGET="esp32"
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# Flash layout: custom OTA-ready partition table (see partitions.csv)
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Bootloader: roll back to the previous app if a freshly OTA-updated one
+# fails to confirm itself as healthy. Bootloader can't be updated over the air,
+# so this is enabled up front.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
