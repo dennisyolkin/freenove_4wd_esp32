@@ -1,0 +1,110 @@
+#include "wifi.h"
+
+#include <string.h>
+
+#include "esp_check.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "sdkconfig.h"
+
+static const char *TAG = "wifi";
+
+/*
+ * An event group is a set of flag bits that FreeRTOS tasks can wait on.
+ * The event handlers below set/clear CONNECTED_BIT; wifi_wait_connected() waits for it.
+ */
+#define CONNECTED_BIT BIT0
+static EventGroupHandle_t s_wifi_events;
+
+/*
+ * The Wi-Fi driver runs in its own task and reports what happens through the
+ * default event loop. These handlers run in the event-loop task, so they must
+ * return quickly and never block.
+ */
+static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    switch (id) {
+    case WIFI_EVENT_STA_START:
+        ESP_LOGI(TAG, "Connecting to \"%s\"...", CONFIG_MINICAR_WIFI_SSID);
+        esp_wifi_connect();
+        break;
+
+    case WIFI_EVENT_STA_DISCONNECTED: {
+        const wifi_event_sta_disconnected_t *event = data;
+        xEventGroupClearBits(s_wifi_events, CONNECTED_BIT);
+        ESP_LOGW(TAG, "Disconnected (reason %d), reconnecting...", event->reason);
+        esp_wifi_connect();
+        break;
+    }
+
+    default:
+        break;
+    }
+}
+
+static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    if (id == IP_EVENT_STA_GOT_IP) {
+        const ip_event_got_ip_t *event = data;
+        ESP_LOGI(TAG, "Connected, IP address: " IPSTR, IP2STR(&event->ip_info.ip));
+        xEventGroupSetBits(s_wifi_events, CONNECTED_BIT);
+    }
+}
+
+esp_err_t wifi_start(void)
+{
+    const char *ssid = CONFIG_MINICAR_WIFI_SSID;
+    const char *password = CONFIG_MINICAR_WIFI_PASSWORD;
+
+    if (strlen(ssid) == 0) {
+        ESP_LOGE(TAG, "Wi-Fi SSID is not set: run `idf.py menuconfig` -> Minicar configuration -> Wi-Fi");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    s_wifi_events = xEventGroupCreate();
+    ESP_RETURN_ON_FALSE(s_wifi_events, ESP_ERR_NO_MEM, TAG, "failed to create event group");
+
+    /* Network interface (lwIP TCP/IP stack + DHCP client) bound to the Wi-Fi station. */
+    esp_netif_t *netif = esp_netif_create_default_wifi_sta();
+    ESP_RETURN_ON_FALSE(netif, ESP_FAIL, TAG, "failed to create Wi-Fi netif");
+
+    /* Hostname sent to the router via DHCP; must be set before the interface comes up. */
+    ESP_RETURN_ON_ERROR(esp_netif_set_hostname(netif, CONFIG_MINICAR_HOSTNAME), TAG, "set hostname");
+
+    wifi_init_config_t init_config = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_RETURN_ON_ERROR(esp_wifi_init(&init_config), TAG, "esp_wifi_init");
+
+    ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                                            on_wifi_event, NULL, NULL),
+                        TAG, "register Wi-Fi event handler");
+    ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                                            on_ip_event, NULL, NULL),
+                        TAG, "register IP event handler");
+
+    wifi_config_t wifi_config = { 0 };
+    strlcpy((char *)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid));
+    strlcpy((char *)wifi_config.sta.password, password, sizeof(wifi_config.sta.password));
+    /* Weakest security we accept; WPA2/WPA3 networks both satisfy WPA2_PSK. */
+    wifi_config.sta.threshold.authmode = strlen(password) > 0 ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "set mode");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &wifi_config), TAG, "set config");
+    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "esp_wifi_start"); /* triggers WIFI_EVENT_STA_START */
+
+    return ESP_OK;
+}
+
+esp_err_t wifi_wait_connected(uint32_t timeout_ms)
+{
+    ESP_RETURN_ON_FALSE(s_wifi_events, ESP_ERR_INVALID_STATE, TAG, "wifi_start() not called");
+
+    EventBits_t bits = xEventGroupWaitBits(s_wifi_events, CONNECTED_BIT,
+                                           pdFALSE /* don't clear on exit */,
+                                           pdTRUE /* wait for all bits */,
+                                           pdMS_TO_TICKS(timeout_ms));
+    return (bits & CONNECTED_BIT) ? ESP_OK : ESP_ERR_TIMEOUT;
+}

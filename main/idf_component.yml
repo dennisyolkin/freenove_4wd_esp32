@@ -1,0 +1,6 @@
+## IDF Component Manager manifest: external components downloaded into managed_components/
+dependencies:
+  idf:
+    version: ">=6.1.0"
+  # mDNS responder: makes the car reachable as <hostname>.local
+  espressif/mdns: "^1.14.0"

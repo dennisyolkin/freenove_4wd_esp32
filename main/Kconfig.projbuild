@@ -1,0 +1,30 @@
+# Project-specific options, shown in `idf.py menuconfig` under "Minicar configuration".
+# Every option becomes a CONFIG_<NAME> macro available in C code via sdkconfig.h.
+
+menu "Minicar configuration"
+
+    menu "Wi-Fi"
+
+        config MINICAR_WIFI_SSID
+            string "Wi-Fi network name (SSID)"
+            default ""
+            help
+                Name of the home Wi-Fi network the car connects to.
+
+        config MINICAR_WIFI_PASSWORD
+            string "Wi-Fi password"
+            default ""
+            help
+                Password of the Wi-Fi network. Stored in the git-ignored sdkconfig file.
+                Leave empty for an open network.
+
+    endmenu
+
+    config MINICAR_HOSTNAME
+        string "Hostname"
+        default "minicar"
+        help
+            Network name of the car. Used for DHCP and mDNS,
+            so the car is reachable as http://<hostname>.local
+
+endmenu
