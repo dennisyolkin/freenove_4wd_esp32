@@ -5,6 +5,7 @@
 #include "esp_log.h"
 
 #include "api_status.h"
+#include "web_ui.h"
 
 static const char *TAG = "http_server";
 
@@ -15,6 +16,7 @@ static httpd_handle_t s_server;
 
 static esp_err_t register_routes(httpd_handle_t server)
 {
+    ESP_RETURN_ON_ERROR(web_ui_register(server), TAG, "register /");
     ESP_RETURN_ON_ERROR(api_status_register(server), TAG, "register /api/status");
     return ESP_OK;
 }

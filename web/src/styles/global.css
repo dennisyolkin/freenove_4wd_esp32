@@ -1,0 +1,54 @@
+/* Design tokens: every color and spacing value used by components comes from here. */
+:root {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-text: #1d2129;
+  --color-text-muted: #5c6370;
+  --color-border: #dde1e6;
+  --color-ok: #1f8a4c;
+  --color-warn: #b7791f;
+  --color-error: #c53030;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+
+  --radius: 8px;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  color-scheme: light dark;
+}
+
+/* Dark theme follows the operating system setting. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #15171b;
+    --color-surface: #1f2228;
+    --color-text: #e6e8eb;
+    --color-text-muted: #9aa1ab;
+    --color-border: #31353d;
+    --color-ok: #48bb78;
+    --color-warn: #ecc94b;
+    --color-error: #fc8181;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
