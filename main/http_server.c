@@ -1,0 +1,44 @@
+#include "http_server.h"
+
+#include "esp_check.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+
+#include "api_status.h"
+
+static const char *TAG = "http_server";
+
+/* Route slots to reserve; registering more handlers than this fails. */
+#define MAX_URI_HANDLERS 16
+
+static httpd_handle_t s_server;
+
+static esp_err_t register_routes(httpd_handle_t server)
+{
+    ESP_RETURN_ON_ERROR(api_status_register(server), TAG, "register /api/status");
+    return ESP_OK;
+}
+
+esp_err_t http_server_start(void)
+{
+    ESP_RETURN_ON_FALSE(!s_server, ESP_ERR_INVALID_STATE, TAG, "already started");
+
+    /*
+     * esp_http_server runs in its own FreeRTOS task and handles one request at a time.
+     * Handlers therefore run in that task: they should be quick and must not block for long.
+     */
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.server_port = HTTP_SERVER_PORT;
+    config.max_uri_handlers = MAX_URI_HANDLERS;
+    /*
+     * Only a handful of sockets are available (max_open_sockets = 7). Browsers keep idle
+     * connections open, so let the server close the least-recently-used one when it runs out.
+     */
+    config.lru_purge_enable = true;
+
+    ESP_RETURN_ON_ERROR(httpd_start(&s_server, &config), TAG, "httpd_start");
+    ESP_RETURN_ON_ERROR(register_routes(s_server), TAG, "register routes");
+
+    ESP_LOGI(TAG, "Listening on port %d", config.server_port);
+    return ESP_OK;
+}

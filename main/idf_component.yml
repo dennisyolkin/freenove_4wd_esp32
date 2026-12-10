@@ -4,3 +4,5 @@ dependencies:
     version: ">=6.1.0"
   # mDNS responder: makes the car reachable as <hostname>.local
   espressif/mdns: "^1.14.0"
+  # JSON building/parsing for the HTTP API (no longer bundled with ESP-IDF since v6)
+  espressif/cjson: "^1.7.19"

@@ -1,0 +1,106 @@
+#include "api_status.h"
+
+#include <stdio.h>
+
+#include "cJSON.h"
+#include "esp_app_desc.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+
+#include "http_util.h"
+#include "wifi.h"
+
+/* Why the chip last (re)started — e.g. "panic" means a crash, "brownout" a voltage dip. */
+static const char *reset_reason_str(esp_reset_reason_t reason)
+{
+    switch (reason) {
+    case ESP_RST_POWERON:    return "power_on";
+    case ESP_RST_EXT:        return "external_pin";
+    case ESP_RST_SW:         return "software";
+    case ESP_RST_PANIC:      return "panic";
+    case ESP_RST_INT_WDT:    return "interrupt_watchdog";
+    case ESP_RST_TASK_WDT:   return "task_watchdog";
+    case ESP_RST_WDT:        return "other_watchdog";
+    case ESP_RST_DEEPSLEEP:  return "deep_sleep";
+    case ESP_RST_BROWNOUT:   return "brownout";
+    case ESP_RST_SDIO:       return "sdio";
+    case ESP_RST_USB:        return "usb";
+    case ESP_RST_JTAG:       return "jtag";
+    case ESP_RST_EFUSE:      return "efuse";
+    case ESP_RST_PWR_GLITCH: return "power_glitch";
+    case ESP_RST_CPU_LOCKUP: return "cpu_lockup";
+    default:                 return "unknown";
+    }
+}
+
+static void add_heap(cJSON *root)
+{
+    cJSON *heap = cJSON_AddObjectToObject(root, "heap");
+    cJSON_AddNumberToObject(heap, "free", esp_get_free_heap_size());
+    /* Lowest free heap since boot ("low-water mark"); a steadily falling value hints at a leak. */
+    cJSON_AddNumberToObject(heap, "min_free", esp_get_minimum_free_heap_size());
+}
+
+static void add_wifi(cJSON *root)
+{
+    cJSON *wifi = cJSON_AddObjectToObject(root, "wifi");
+    wifi_info_t info;
+    if (wifi_get_info(&info) != ESP_OK || !info.connected) {
+        cJSON_AddBoolToObject(wifi, "connected", false);
+        return;
+    }
+
+    char ip[16]; /* "255.255.255.255" + NUL */
+    snprintf(ip, sizeof(ip), IPSTR, IP2STR(&info.ip));
+
+    cJSON_AddBoolToObject(wifi, "connected", true);
+    cJSON_AddStringToObject(wifi, "ssid", info.ssid);
+    cJSON_AddNumberToObject(wifi, "rssi", info.rssi);
+    cJSON_AddStringToObject(wifi, "ip", ip);
+}
+
+static void add_firmware(cJSON *root)
+{
+    /* Embedded at build time; `version` comes from `git describe` (e.g. "e4e1e12-dirty"). */
+    const esp_app_desc_t *app = esp_app_get_description();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+
+    cJSON *fw = cJSON_AddObjectToObject(root, "firmware");
+    cJSON_AddStringToObject(fw, "version", app->version);
+    cJSON_AddStringToObject(fw, "idf", app->idf_ver);
+    cJSON_AddStringToObject(fw, "partition", running ? running->label : "unknown");
+}
+
+static esp_err_t handle_get_status(httpd_req_t *req)
+{
+    /*
+     * cJSON builds an in-memory tree (heap-allocated). The cJSON_Add* functions return NULL
+     * and do nothing if their parent is NULL, so a failed allocation can't crash us here;
+     * we only need to check the root and the final serialization (done in http_send_json).
+     */
+    cJSON *root = cJSON_CreateObject();
+    if (!root) {
+        return http_send_error(req, HTTPD_500, "out of memory");
+    }
+
+    cJSON_AddNumberToObject(root, "uptime_s", (double)(esp_timer_get_time() / 1000000));
+    add_heap(root);
+    add_wifi(root);
+    add_firmware(root);
+    cJSON_AddStringToObject(root, "reset_reason", reset_reason_str(esp_reset_reason()));
+
+    esp_err_t err = http_send_json(req, root);
+    cJSON_Delete(root); /* frees the whole tree */
+    return err;
+}
+
+esp_err_t api_status_register(httpd_handle_t server)
+{
+    static const httpd_uri_t route = {
+        .uri = "/api/status",
+        .method = HTTP_GET,
+        .handler = handle_get_status,
+    };
+    return httpd_register_uri_handler(server, &route);
+}

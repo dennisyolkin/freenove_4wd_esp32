@@ -19,6 +19,7 @@ static const char *TAG = "wifi";
  */
 #define CONNECTED_BIT BIT0
 static EventGroupHandle_t s_wifi_events;
+static esp_netif_t *s_netif;
 
 /*
  * The Wi-Fi driver runs in its own task and reports what happens through the
@@ -69,11 +70,11 @@ esp_err_t wifi_start(void)
     ESP_RETURN_ON_FALSE(s_wifi_events, ESP_ERR_NO_MEM, TAG, "failed to create event group");
 
     /* Network interface (lwIP TCP/IP stack + DHCP client) bound to the Wi-Fi station. */
-    esp_netif_t *netif = esp_netif_create_default_wifi_sta();
-    ESP_RETURN_ON_FALSE(netif, ESP_FAIL, TAG, "failed to create Wi-Fi netif");
+    s_netif = esp_netif_create_default_wifi_sta();
+    ESP_RETURN_ON_FALSE(s_netif, ESP_FAIL, TAG, "failed to create Wi-Fi netif");
 
     /* Hostname sent to the router via DHCP; must be set before the interface comes up. */
-    ESP_RETURN_ON_ERROR(esp_netif_set_hostname(netif, CONFIG_MINICAR_HOSTNAME), TAG, "set hostname");
+    ESP_RETURN_ON_ERROR(esp_netif_set_hostname(s_netif, CONFIG_MINICAR_HOSTNAME), TAG, "set hostname");
 
     wifi_init_config_t init_config = WIFI_INIT_CONFIG_DEFAULT();
     ESP_RETURN_ON_ERROR(esp_wifi_init(&init_config), TAG, "esp_wifi_init");
@@ -107,4 +108,27 @@ esp_err_t wifi_wait_connected(uint32_t timeout_ms)
                                            pdTRUE /* wait for all bits */,
                                            pdMS_TO_TICKS(timeout_ms));
     return (bits & CONNECTED_BIT) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t wifi_get_info(wifi_info_t *info)
+{
+    ESP_RETURN_ON_FALSE(info, ESP_ERR_INVALID_ARG, TAG, "info is NULL");
+    *info = (wifi_info_t){ 0 };
+
+    if (!s_wifi_events || !(xEventGroupGetBits(s_wifi_events) & CONNECTED_BIT)) {
+        return ESP_OK; /* not connected: only `connected = false` is meaningful */
+    }
+
+    /* Details of the access point we're associated with, including live signal strength. */
+    wifi_ap_record_t ap;
+    ESP_RETURN_ON_ERROR(esp_wifi_sta_get_ap_info(&ap), TAG, "get AP info");
+
+    esp_netif_ip_info_t ip_info;
+    ESP_RETURN_ON_ERROR(esp_netif_get_ip_info(s_netif, &ip_info), TAG, "get IP info");
+
+    info->connected = true;
+    strlcpy(info->ssid, (const char *)ap.ssid, sizeof(info->ssid));
+    info->rssi = ap.rssi;
+    info->ip = ip_info.ip;
+    return ESP_OK;
 }

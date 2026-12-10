@@ -18,7 +18,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [x] **Frontend stack** — Vite + Preact + Signals + TypeScript, embedded gzipped into the firmware
 - [ ] **Connectivity** — Wi-Fi connection, HTTP server, basic web page
   - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
-  - [ ] HTTP server + `/api/status`
+  - [x] HTTP server + `/api/status`
   - [ ] Web app skeleton, built and embedded by CMake
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
@@ -75,10 +75,13 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 ├── main/
 │   ├── CMakeLists.txt    # Component registration for the app
 │   ├── Kconfig.projbuild # "Minicar configuration" menu (Wi-Fi, hostname)
-│   ├── idf_component.yml # External components (mDNS)
+│   ├── idf_component.yml # External components (mDNS, cJSON)
 │   ├── main.c            # app_main(): system init, wires modules together
 │   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
-│   └── discovery.c/.h    # mDNS announcement (<hostname>.local)
+│   ├── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
+│   ├── http_server.c/.h  # HTTP server setup + route table
+│   ├── http_util.c/.h    # Shared JSON response / error helpers
+│   └── api_status.c/.h   # GET /api/status
 ├── README.md
 └── CLAUDE.md             # Guidance for the AI pair-programmer
 ```
@@ -122,6 +125,28 @@ Once connected, the log shows the car's IP address, and it is reachable as `mini
 ```bash
 ping minicar.local
 ```
+
+## HTTP API
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, firmware version and partition, last reset reason |
+
+```bash
+curl http://minicar.local/api/status
+```
+
+```json
+{
+  "uptime_s": 1234,
+  "heap": { "free": 182340, "min_free": 170112 },
+  "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
+  "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0" },
+  "reset_reason": "power_on"
+}
+```
+
+Errors are returned as `{"error": "<message>"}` with a matching HTTP status code.
 
 ### Configuration
 

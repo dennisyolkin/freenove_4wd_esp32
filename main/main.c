@@ -5,6 +5,8 @@
  * the actual functionality lives in its own modules (wifi.c, discovery.c, ...).
  */
 
+#include <stdbool.h>
+
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -12,6 +14,7 @@
 #include "sdkconfig.h"
 
 #include "discovery.h"
+#include "http_server.h"
 #include "wifi.h"
 
 static const char *TAG = "main";
@@ -44,8 +47,17 @@ void app_main(void)
         return;
     }
 
-    if (discovery_start(CONFIG_MINICAR_HOSTNAME) != ESP_OK) {
+    bool mdns_ok = discovery_start(CONFIG_MINICAR_HOSTNAME) == ESP_OK;
+    if (!mdns_ok) {
         ESP_LOGW(TAG, "mDNS unavailable, use the IP address instead");
+    }
+
+    /* The server listens on all interfaces, so it can start before Wi-Fi is connected
+     * and keeps working across reconnects. */
+    if (http_server_start() != ESP_OK) {
+        ESP_LOGE(TAG, "HTTP server could not be started");
+    } else if (mdns_ok) {
+        discovery_advertise_http(HTTP_SERVER_PORT);
     }
 
     if (wifi_wait_connected(WIFI_CONNECT_TIMEOUT_MS) != ESP_OK) {
