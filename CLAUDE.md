@@ -32,6 +32,9 @@ See `README.md` for the hardware list and roadmap.
 - **Networking:** Wi-Fi station mode only (joins the home network); no AP mode for now.
   Credentials and hostname come from Kconfig (`main/Kconfig.projbuild`, `CONFIG_MINICAR_*`).
 - **Discovery:** mDNS hostname `minicar` → `http://minicar.local`.
+- **IPv6:** link-local only (needed so mDNS answers AAAA queries quickly); SLAAC is disabled in
+  `wifi.c`, because lwIP enables it per interface regardless of `CONFIG_LWIP_IPV6_AUTOCONFIG`.
+  The API has no authentication, so the car must not get a globally routable address.
 - **Web UI:** Vite + Preact + `@preact/signals` + TypeScript + plain CSS, in `web/`.
   Built into a few gzipped files and embedded into the firmware (`EMBED_FILES`);
   the web build is triggered from CMake, so `idf.py build` needs Node.js.
@@ -50,6 +53,8 @@ idf.py -p <PORT> flash monitor
 
 - `sdkconfig` is generated and git-ignored; persistent settings go into `sdkconfig.defaults`.
 - Verify that `idf.py build` succeeds after every change.
+- Web UI: `cd web && npm run build` (type-check + bundle), `npm run format` (Prettier).
+  Keep `web/src/api/types.ts` in sync with the JSON produced by `main/api_*.c`.
 
 ## Hardware reference
 

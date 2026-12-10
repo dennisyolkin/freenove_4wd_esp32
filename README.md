@@ -16,10 +16,10 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 
 - [x] **Scaffold** — empty ESP-IDF project, README, CLAUDE.md
 - [x] **Frontend stack** — Vite + Preact + Signals + TypeScript, embedded gzipped into the firmware
-- [ ] **Connectivity** — Wi-Fi connection, HTTP server, basic web page
+- [x] **Connectivity** — Wi-Fi connection, HTTP server, basic web page
   - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
   - [x] HTTP server + `/api/status`
-  - [ ] Web app skeleton, built and embedded by CMake
+  - [x] Web app skeleton, built and embedded by CMake
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -81,18 +81,31 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
 │   ├── http_server.c/.h  # HTTP server setup + route table
 │   ├── http_util.c/.h    # Shared JSON response / error helpers
-│   └── api_status.c/.h   # GET /api/status
+│   ├── api_status.c/.h   # GET /api/status
+│   └── web_ui.c/.h       # GET / — serves the embedded web UI
+├── web/                  # Web UI (Vite + Preact + TypeScript)
+│   ├── index.html        # Page shell
+│   ├── vite.config.ts    # Dev proxy to the car, single-file build, gzip step
+│   └── src/
+│       ├── main.tsx      # Entry point
+│       ├── app.tsx       # Page layout
+│       ├── api/          # Typed API client + JSON types (mirror main/api_*.c)
+│       ├── state/        # Signals: shared state and data loading
+│       ├── components/   # UI components, each with its own CSS module
+│       ├── styles/       # Global styles and theme variables
+│       └── utils/        # Formatting helpers
 ├── README.md
 └── CLAUDE.md             # Guidance for the AI pair-programmer
 ```
 
-The layout will grow (e.g. `components/` for drivers, a folder for the web UI) as features are added.
+The layout will grow (e.g. `components/` for hardware drivers) as features are added.
 
 ## Getting started
 
 ### Prerequisites
 
 - [ESP-IDF v6.1](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/index.html)
+- [Node.js](https://nodejs.org/) (current LTS) — `idf.py build` also builds the web UI
 - USB driver for the board's CH340 USB-serial chip (if your OS does not include it)
 
 ### Configure Wi-Fi
@@ -126,10 +139,49 @@ Once connected, the log shows the car's IP address, and it is reachable as `mini
 ping minicar.local
 ```
 
+Then open **http://minicar.local/** in a browser.
+
+> [!NOTE]
+> The car uses IPv4 plus an IPv6 **link-local** address (`fe80::…`) only. The IPv6 address lets mDNS
+> answer IPv6 lookups right away; without it, macOS waits 5 s for an answer on every fresh lookup.
+> Public IPv6 addresses (SLAAC) are deliberately disabled, so the unauthenticated API is never
+> reachable from outside the local network.
+
+### Configuration
+
+Project-wide defaults live in `sdkconfig.defaults`; personal settings (like Wi-Fi credentials)
+stay in the generated `sdkconfig`.
+
+## Web UI
+
+The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
+`npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~11 KB and embedded
+into the firmware, where it is served at `/`.
+
+For UI work you don't need to reflash: run the dev server on your computer. It reloads on every
+save and forwards `/api/*` requests to the car.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+The car is expected at `http://minicar.local`; use another address with
+`CAR_URL=http://192.168.1.42 npm run dev`.
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Type-check and build into `web/dist/` |
+| `npm run format` | Format all files with Prettier |
+
 ## HTTP API
 
 | Method | Path | Description |
 |---|---|---|
+| `GET` | `/` | Web UI (embedded, gzipped) |
 | `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, firmware version and partition, last reset reason |
 
 ```bash
@@ -147,11 +199,6 @@ curl http://minicar.local/api/status
 ```
 
 Errors are returned as `{"error": "<message>"}` with a matching HTTP status code.
-
-### Configuration
-
-Project-wide defaults live in `sdkconfig.defaults`; personal settings (like Wi-Fi credentials)
-stay in the generated `sdkconfig`.
 
 ## References
 

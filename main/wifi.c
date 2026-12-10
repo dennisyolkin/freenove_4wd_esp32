@@ -6,9 +6,11 @@
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "lwip/netif.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "wifi";
@@ -22,6 +24,41 @@ static EventGroupHandle_t s_wifi_events;
 static esp_netif_t *s_netif;
 
 /*
+ * Runs inside the lwIP TCP/IP task (via esp_netif_tcpip_exec): lwIP's internals are not
+ * thread-safe, so its data structures may only be touched from that task.
+ */
+static esp_err_t disable_ipv6_slaac(void *ctx)
+{
+    struct netif *lwip_netif = esp_netif_get_netif_impl((esp_netif_t *)ctx);
+    if (!lwip_netif) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    netif_set_ip6_autoconfig_enabled(lwip_netif, 0);
+    return ESP_OK;
+}
+
+/*
+ * IPv6 setup: link-local address only.
+ *
+ * Without any IPv6 address, mDNS can't answer AAAA (IPv6) queries for <hostname>.local,
+ * and macOS then waits 5 s before falling back to IPv4. A link-local address (fe80::…,
+ * derived from the MAC) fixes that and is never routable beyond the local network.
+ *
+ * lwIP enables SLAAC (taking a public address from router advertisements) on every
+ * interface by default, regardless of CONFIG_LWIP_IPV6_AUTOCONFIG. We turn it off so the
+ * car's unauthenticated API is not exposed on a globally routable address.
+ */
+static void setup_ipv6(void)
+{
+    if (esp_netif_tcpip_exec(disable_ipv6_slaac, s_netif) != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to disable IPv6 SLAAC");
+    }
+    if (esp_netif_create_ip6_linklocal(s_netif) != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to create IPv6 link-local address");
+    }
+}
+
+/*
  * The Wi-Fi driver runs in its own task and reports what happens through the
  * default event loop. These handlers run in the event-loop task, so they must
  * return quickly and never block.
@@ -32,6 +69,12 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
     case WIFI_EVENT_STA_START:
         ESP_LOGI(TAG, "Connecting to \"%s\"...", CONFIG_MINICAR_WIFI_SSID);
         esp_wifi_connect();
+        break;
+
+    case WIFI_EVENT_STA_CONNECTED:
+        /* Associated with the access point, no IP yet. The lwIP interface exists by now
+         * (it is added on STA_START), so its IPv6 settings can be adjusted. */
+        setup_ipv6();
         break;
 
     case WIFI_EVENT_STA_DISCONNECTED: {
@@ -49,10 +92,24 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
 
 static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
-    if (id == IP_EVENT_STA_GOT_IP) {
+    switch (id) {
+    case IP_EVENT_STA_GOT_IP: {
         const ip_event_got_ip_t *event = data;
         ESP_LOGI(TAG, "Connected, IP address: " IPSTR, IP2STR(&event->ip_info.ip));
         xEventGroupSetBits(s_wifi_events, CONNECTED_BIT);
+        break;
+    }
+
+    case IP_EVENT_GOT_IP6: {
+        /* Fired once the link-local address passed duplicate-address detection.
+         * The mDNS component listens for this event too and starts answering AAAA queries. */
+        const ip_event_got_ip6_t *event = data;
+        ESP_LOGI(TAG, "IPv6 address: " IPV6STR, IPV62STR(event->ip6_info.ip));
+        break;
+    }
+
+    default:
+        break;
     }
 }
 
@@ -84,7 +141,10 @@ esp_err_t wifi_start(void)
                         TAG, "register Wi-Fi event handler");
     ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
                                                             on_ip_event, NULL, NULL),
-                        TAG, "register IP event handler");
+                        TAG, "register IPv4 event handler");
+    ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_GOT_IP6,
+                                                            on_ip_event, NULL, NULL),
+                        TAG, "register IPv6 event handler");
 
     wifi_config_t wifi_config = { 0 };
     strlcpy((char *)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid));
