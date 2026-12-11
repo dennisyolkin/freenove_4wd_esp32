@@ -25,6 +25,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] PCA9685 driver + motors (`/api/motors`)
   - [x] Servos on the pan-tilt head (`/api/servos`)
   - [x] Line-tracking sensor (`/api/line`)
+  - [x] LED matrix (`/api/matrix`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -130,8 +131,11 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── api_servos.c/.h   # GET/POST /api/servos
 │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
 │   ├── api_line.c/.h     # GET /api/line
+│   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
+│   ├── api_matrix.c/.h   # GET/POST /api/matrix
 │   └── web_ui.c/.h       # GET / — serves the embedded web UI
 ├── components/
+│   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
 │   └── pcf8574/          # Reusable PCF8574 8-bit I/O expander driver
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
@@ -240,6 +244,8 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/api/servos` | Servo names, limits and last commanded angles |
 | `POST` | `/api/servos` | Move a servo: `{"servo":"pan","angle":45}` |
 | `GET` | `/api/line` | Line sensor: `{"left":false,"middle":true,"right":false}` |
+| `GET` | `/api/matrix` | LED matrix picture (8 text rows) and brightness |
+| `POST` | `/api/matrix` | Show a picture and/or set the brightness (see below) |
 
 ```bash
 curl http://minicar.local/api/status
@@ -296,6 +302,29 @@ surface. Direct sunlight contains enough infrared to blind them.
 ```bash
 curl http://minicar.local/api/line
 ```
+
+### LED matrix
+
+Two 8×8 matrices side by side (16×8 LEDs). A picture is 8 rows, top to bottom, of 16 characters:
+`.` = off, `#` = on, as seen from in front of the car. Brightness is `0..15` (default 4); `0` is
+the dimmest level, not off — send an all-`.` picture to blank the display. The display is blank
+after boot. A request is validated as a whole: a bad one changes nothing.
+
+```bash
+curl -X POST http://minicar.local/api/matrix -d '{"rows":[
+  "................",
+  "..##........##..",
+  ".#..#......#..#.",
+  ".#..#......#..#.",
+  "..##........##..",
+  "................",
+  "....########....",
+  "................"],
+  "brightness": 4}'
+```
+
+If the module is mounted differently, `BOARD_MATRIX_FLIP_Y`, `_MIRROR_X` and `_SWAP_HALVES` in
+`main/board.h` fix the orientation.
 
 ## References
 

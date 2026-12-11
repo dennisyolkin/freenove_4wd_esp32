@@ -67,3 +67,16 @@
 #define BOARD_LINE_LEFT_BIT         0
 #define BOARD_LINE_MIDDLE_BIT       1
 #define BOARD_LINE_RIGHT_BIT        2
+
+/*
+ * ---- LED matrix: two 8x8 matrices side by side (16 x 8 LEDs) on the VK16K33 (HT16K33 clone) ----
+ * Wiring (verified with a test pattern): chip COM line n drives column n of each matrix;
+ * chip ROW lines 0..7 are the rows of the left matrix, ROW 8..15 those of the right one.
+ * The flags below correct for how the module is mounted; they map our picture
+ * (row 0 = top, column 0 = left, as seen from in front of the car) onto the chip.
+ */
+#define BOARD_MATRIX_I2C_HZ         400000
+#define BOARD_MATRIX_BRIGHTNESS     4       /* 0..15; 15 is glaring and costs battery */
+#define BOARD_MATRIX_FLIP_Y         0       /* 1: COM 7 is the top row */
+#define BOARD_MATRIX_MIRROR_X       0       /* 1: mirror each 8x8 half left-right */
+#define BOARD_MATRIX_SWAP_HALVES    0       /* 1: ROW 8..15 is the left half */

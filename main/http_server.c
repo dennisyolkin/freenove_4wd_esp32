@@ -6,6 +6,7 @@
 
 #include "api_i2c.h"
 #include "api_line.h"
+#include "api_matrix.h"
 #include "api_motors.h"
 #include "api_servos.h"
 #include "api_status.h"
@@ -26,6 +27,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(api_motors_register(server), TAG, "register /api/motors");
     ESP_RETURN_ON_ERROR(api_servos_register(server), TAG, "register /api/servos");
     ESP_RETURN_ON_ERROR(api_line_register(server), TAG, "register /api/line");
+    ESP_RETURN_ON_ERROR(api_matrix_register(server), TAG, "register /api/matrix");
     return ESP_OK;
 }
 

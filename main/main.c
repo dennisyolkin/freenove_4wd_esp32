@@ -17,6 +17,7 @@
 #include "http_server.h"
 #include "board.h"
 #include "i2c_bus.h"
+#include "led_matrix.h"
 #include "line_sensor.h"
 #include "motors.h"
 #include "pca9685.h"
@@ -72,6 +73,9 @@ static void start_hardware(void)
     start_pwm_devices();
     if (line_sensor_init(i2c_bus_handle()) != ESP_OK) {
         ESP_LOGE(TAG, "Line sensor unavailable");
+    }
+    if (led_matrix_init(i2c_bus_handle()) != ESP_OK) {
+        ESP_LOGE(TAG, "LED matrix unavailable");
     }
 }
 

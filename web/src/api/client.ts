@@ -1,5 +1,6 @@
 import type {
   I2cScan,
+  LedMatrix,
   LineSensor,
   MotorCommand,
   MotorsState,
@@ -59,4 +60,6 @@ export const api = {
   getServos: () => requestJson<ServosState>('/api/servos'),
   setServo: (command: ServoCommand) => postJson<ServosState>('/api/servos', command),
   getLineSensor: () => requestJson<LineSensor>('/api/line'),
+  getMatrix: () => requestJson<LedMatrix>('/api/matrix'),
+  setMatrix: (command: Partial<LedMatrix>) => postJson<LedMatrix>('/api/matrix', command),
 }

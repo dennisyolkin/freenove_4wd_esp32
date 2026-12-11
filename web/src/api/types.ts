@@ -64,6 +64,15 @@ export interface LineSensor {
   right: boolean
 }
 
+/**
+ * GET/POST /api/matrix: 8 rows (top to bottom) of 16 characters, '.' = off, '#' = on,
+ * as seen from in front of the car. In a POST both fields are optional (at least one required).
+ */
+export interface LedMatrix {
+  rows: string[]
+  brightness: number
+}
+
 /** GET /api/status */
 export interface Status {
   uptime_s: number
