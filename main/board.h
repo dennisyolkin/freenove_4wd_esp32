@@ -57,3 +57,13 @@
 #define BOARD_SERVO_HOME_DEG        90
 #define BOARD_SERVO_PULSE_0_DEG_US      500
 #define BOARD_SERVO_PULSE_180_DEG_US    2500
+
+/*
+ * ---- Line-tracking sensor: 3 reflective IR sensors on PCF8574 pins P0..P2 ----
+ * A pin reads 1 when its sensor sees a dark line (or nothing: car lifted), 0 on a white surface.
+ * Bit 0 = left, as in the vendor code (verified on the car; the tutorial's table has it reversed).
+ */
+#define BOARD_PCF8574_I2C_HZ        100000  /* the PCF8574's maximum */
+#define BOARD_LINE_LEFT_BIT         0
+#define BOARD_LINE_MIDDLE_BIT       1
+#define BOARD_LINE_RIGHT_BIT        2

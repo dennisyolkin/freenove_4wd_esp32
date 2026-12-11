@@ -1,4 +1,12 @@
-import type { I2cScan, MotorCommand, MotorsState, ServoCommand, ServosState, Status } from './types'
+import type {
+  I2cScan,
+  LineSensor,
+  MotorCommand,
+  MotorsState,
+  ServoCommand,
+  ServosState,
+  Status,
+} from './types'
 
 /** Give up on a request after this long; the car may be out of range. */
 const REQUEST_TIMEOUT_MS = 3000
@@ -50,4 +58,5 @@ export const api = {
   stopMotors: () => postJson<MotorsState>('/api/motors/stop'),
   getServos: () => requestJson<ServosState>('/api/servos'),
   setServo: (command: ServoCommand) => postJson<ServosState>('/api/servos', command),
+  getLineSensor: () => requestJson<LineSensor>('/api/line'),
 }

@@ -57,6 +57,13 @@ export interface ServoCommand {
   angle: number
 }
 
+/** GET /api/line: true = the sensor sees a dark line (or no surface: car lifted). */
+export interface LineSensor {
+  left: boolean
+  middle: boolean
+  right: boolean
+}
+
 /** GET /api/status */
 export interface Status {
   uptime_s: number

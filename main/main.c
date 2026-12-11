@@ -17,6 +17,7 @@
 #include "http_server.h"
 #include "board.h"
 #include "i2c_bus.h"
+#include "line_sensor.h"
 #include "motors.h"
 #include "pca9685.h"
 #include "servos.h"
@@ -38,16 +39,9 @@ static void init_nvs(void)
     ESP_ERROR_CHECK(err);
 }
 
-/* Car hardware on the I2C bus. Failures are logged, not fatal: the car stays reachable for diagnostics. */
-static void start_hardware(void)
+/* One PCA9685 instance, shared by the motors and the servos. */
+static void start_pwm_devices(void)
 {
-    if (i2c_bus_init() != ESP_OK) {
-        ESP_LOGE(TAG, "I2C bus could not be created");
-        return;
-    }
-    i2c_bus_check(); /* logs found/missing chips */
-
-    /* One PCA9685 instance, shared by the motors and the servos. */
     const pca9685_config_t pwm_config = {
         .address = BOARD_I2C_ADDR_PCA9685,
         .scl_speed_hz = BOARD_PCA9685_I2C_HZ,
@@ -63,6 +57,21 @@ static void start_hardware(void)
     }
     if (servos_init(pwm) != ESP_OK) {
         ESP_LOGE(TAG, "Servos could not be initialised");
+    }
+}
+
+/* Car hardware on the I2C bus. Failures are logged, not fatal: the car stays reachable for diagnostics. */
+static void start_hardware(void)
+{
+    if (i2c_bus_init() != ESP_OK) {
+        ESP_LOGE(TAG, "I2C bus could not be created");
+        return;
+    }
+    i2c_bus_check(); /* logs found/missing chips */
+
+    start_pwm_devices();
+    if (line_sensor_init(i2c_bus_handle()) != ESP_OK) {
+        ESP_LOGE(TAG, "Line sensor unavailable");
     }
 }
 

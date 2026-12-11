@@ -24,6 +24,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] I²C bus + boot-time chip check (`/api/i2c`)
   - [x] PCA9685 driver + motors (`/api/motors`)
   - [x] Servos on the pan-tilt head (`/api/servos`)
+  - [x] Line-tracking sensor (`/api/line`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -127,9 +128,12 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
 │   ├── api_servos.c/.h   # GET/POST /api/servos
+│   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
+│   ├── api_line.c/.h     # GET /api/line
 │   └── web_ui.c/.h       # GET / — serves the embedded web UI
 ├── components/
-│   └── pca9685/          # Reusable PCA9685 16-channel PWM driver
+│   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
+│   └── pcf8574/          # Reusable PCF8574 8-bit I/O expander driver
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
 │   ├── index.html        # Page shell
 │   ├── vite.config.ts    # Dev proxy to the car, single-file build, gzip step
@@ -235,6 +239,7 @@ The car is expected at `http://minicar.local`; use another address with
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
 | `GET` | `/api/servos` | Servo names, limits and last commanded angles |
 | `POST` | `/api/servos` | Move a servo: `{"servo":"pan","angle":45}` |
+| `GET` | `/api/line` | Line sensor: `{"left":false,"middle":true,"right":false}` |
 
 ```bash
 curl http://minicar.local/api/status
@@ -280,6 +285,16 @@ A servo can't report its position, so `angle` is the last *commanded* angle.
 ```bash
 curl http://minicar.local/api/servos
 curl -X POST http://minicar.local/api/servos -d '{"servo":"pan","angle":45}'
+```
+
+### Line sensor
+
+Three reflective infrared sensors under the front of the car, read through the PCF8574.
+`true` means the sensor sees a dark line, or no surface at all (car lifted); `false` means a light
+surface. Direct sunlight contains enough infrared to blind them.
+
+```bash
+curl http://minicar.local/api/line
 ```
 
 ## References
