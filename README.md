@@ -23,6 +23,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [ ] **Hardware drivers**
   - [x] I²C bus + boot-time chip check (`/api/i2c`)
   - [x] PCA9685 driver + motors (`/api/motors`)
+  - [x] Servos on the pan-tilt head (`/api/servos`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -124,6 +125,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── api_i2c.c/.h      # GET /api/i2c
 │   ├── motors.c/.h       # 4 DC motors: percent speeds, dead zone, auto-stop
 │   ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
+│   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
+│   ├── api_servos.c/.h   # GET/POST /api/servos
 │   └── web_ui.c/.h       # GET / — serves the embedded web UI
 ├── components/
 │   └── pca9685/          # Reusable PCA9685 16-channel PWM driver
@@ -230,6 +233,8 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
+| `GET` | `/api/servos` | Servo names, limits and last commanded angles |
+| `POST` | `/api/servos` | Move a servo: `{"servo":"pan","angle":45}` |
 
 ```bash
 curl http://minicar.local/api/status
@@ -265,6 +270,17 @@ curl -X POST http://minicar.local/api/motors/stop
 
 M1/M2 are the left side, M3/M4 the right side. A motor that turns the wrong way is fixed with its
 `BOARD_MOTOR_Mx_DIRECTION` in `main/board.h`. The motors need the battery switched on.
+
+### Servos
+
+The pan-tilt head has two servos: `pan` (left/right, 0–180°) and `tilt` (up/down, 80–180°; lower
+would hit the car). Both centre at 90° on boot. Angles outside the limits are rejected with 400.
+A servo can't report its position, so `angle` is the last *commanded* angle.
+
+```bash
+curl http://minicar.local/api/servos
+curl -X POST http://minicar.local/api/servos -d '{"servo":"pan","angle":45}'
+```
 
 ## References
 

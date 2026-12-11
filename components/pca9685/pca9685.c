@@ -31,6 +31,7 @@ static const char *TAG = "pca9685";
 
 struct pca9685 {
     i2c_master_dev_handle_t i2c;
+    uint8_t prescale;   /* one PWM tick lasts (prescale + 1) / 25 MHz */
 };
 
 static esp_err_t write_regs(pca9685_handle_t dev, uint8_t reg, const uint8_t *data, size_t len)
@@ -80,6 +81,7 @@ static esp_err_t set_frequency(pca9685_handle_t dev, uint32_t hz)
     ESP_RETURN_ON_ERROR(write_reg(dev, REG_PRE_SCALE, (uint8_t)prescale), TAG, "prescale");
     ESP_RETURN_ON_ERROR(write_reg(dev, REG_MODE1, MODE1_AI), TAG, "wake");
     esp_rom_delay_us(OSC_STARTUP_US);
+    dev->prescale = (uint8_t)prescale;
 
     ESP_LOGI(TAG, "PWM frequency %lu Hz (prescale %lu)", (unsigned long)hz, (unsigned long)prescale);
     return ESP_OK;
@@ -149,4 +151,19 @@ esp_err_t pca9685_all_off(pca9685_handle_t dev)
 {
     ESP_RETURN_ON_FALSE(dev, ESP_ERR_INVALID_ARG, TAG, "dev is NULL");
     return write_reg(dev, REG_ALL_LED_OFF_H, LED_FULL_BIT);
+}
+
+esp_err_t pca9685_set_pulse_us(pca9685_handle_t dev, uint8_t channel, uint32_t pulse_us)
+{
+    ESP_RETURN_ON_FALSE(dev, ESP_ERR_INVALID_ARG, TAG, "dev is NULL");
+    /*
+     * One tick = (prescale + 1) / 25 MHz, i.e. there are 25 / (prescale + 1) ticks per microsecond.
+     * Integer maths, rounded to the nearest tick: 1500 us at prescale 121 -> 307 ticks.
+     */
+    const uint32_t ticks_per_us_num = INTERNAL_OSC_HZ / 1000000;   /* 25 */
+    const uint32_t div = dev->prescale + 1;
+    uint32_t ticks = (pulse_us * ticks_per_us_num + div / 2) / div;
+    ESP_RETURN_ON_FALSE(ticks < PCA9685_DUTY_MAX, ESP_ERR_INVALID_ARG, TAG,
+                        "pulse %lu us is longer than the PWM period", (unsigned long)pulse_us);
+    return pca9685_set_duty(dev, channel, (uint16_t)ticks);
 }

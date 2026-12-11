@@ -9,6 +9,8 @@ idf_component_register(SRCS "main.c"
                             "api_i2c.c"
                             "motors.c"
                             "api_motors.c"
+                            "servos.c"
+                            "api_servos.c"
                        INCLUDE_DIRS "."
                        # ESP-IDF components used by this one
                        # (espressif/mdns and espressif/cjson come from idf_component.yml)

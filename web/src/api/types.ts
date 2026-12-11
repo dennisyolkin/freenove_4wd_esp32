@@ -36,6 +36,27 @@ export interface MotorsState {
   wheels: [number, number, number, number]
 }
 
+export type ServoName = 'pan' | 'tilt'
+
+/** One servo in GET/POST /api/servos. `angle` is the last commanded angle (servos don't report back). */
+export interface Servo {
+  name: ServoName
+  angle: number
+  min: number
+  max: number
+}
+
+/** Response of GET and POST /api/servos. */
+export interface ServosState {
+  servos: Servo[]
+}
+
+/** POST /api/servos body; angle must be within the servo's min..max. */
+export interface ServoCommand {
+  servo: ServoName
+  angle: number
+}
+
 /** GET /api/status */
 export interface Status {
   uptime_s: number

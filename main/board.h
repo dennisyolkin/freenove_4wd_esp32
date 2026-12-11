@@ -40,3 +40,20 @@
 
 /* Lowest duty (of 4096) at which the motors reliably start turning; below it they only hum. */
 #define BOARD_MOTOR_MIN_DUTY    1600
+
+/*
+ * ---- Servos on the pan-tilt head (PCA9685 channels, connectors "Servo1"/"Servo2") ----
+ * Pan  (Servo1): sits on the shield, turns the head left/right.
+ * Tilt (Servo2): sits on the head, tips the sensor up/down; below 80 deg it hits the car.
+ * Both were assembled at 90 deg (centre). Pulse widths map 0 deg and 180 deg; adjust them
+ * if 90 deg is visibly off-centre on a particular servo.
+ */
+#define BOARD_SERVO_PAN_CHANNEL     0
+#define BOARD_SERVO_PAN_MIN_DEG     0
+#define BOARD_SERVO_PAN_MAX_DEG     180
+#define BOARD_SERVO_TILT_CHANNEL    1
+#define BOARD_SERVO_TILT_MIN_DEG    80
+#define BOARD_SERVO_TILT_MAX_DEG    180
+#define BOARD_SERVO_HOME_DEG        90
+#define BOARD_SERVO_PULSE_0_DEG_US      500
+#define BOARD_SERVO_PULSE_180_DEG_US    2500

@@ -42,5 +42,11 @@ esp_err_t pca9685_set_duty(pca9685_handle_t dev, uint8_t channel, uint16_t duty)
 esp_err_t pca9685_set_duty_pair(pca9685_handle_t dev, uint8_t first_channel,
                                 uint16_t duty_first, uint16_t duty_second);
 
+/**
+ * Set one channel to output a pulse of `pulse_us` microseconds at the start of every PWM period
+ * (e.g. 500..2500 us for hobby servos at 50 Hz). Fails if the pulse is longer than the period.
+ */
+esp_err_t pca9685_set_pulse_us(pca9685_handle_t dev, uint8_t channel, uint32_t pulse_us);
+
 /** Turn every channel off at once. */
 esp_err_t pca9685_all_off(pca9685_handle_t dev);
