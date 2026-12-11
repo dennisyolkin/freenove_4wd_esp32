@@ -15,7 +15,10 @@
 
 #include "discovery.h"
 #include "http_server.h"
+#include "board.h"
 #include "i2c_bus.h"
+#include "motors.h"
+#include "pca9685.h"
 #include "wifi.h"
 
 static const char *TAG = "main";
@@ -42,6 +45,21 @@ static void start_hardware(void)
         return;
     }
     i2c_bus_check(); /* logs found/missing chips */
+
+    /* One PCA9685 instance, shared by the motors (and the servos later). */
+    const pca9685_config_t pwm_config = {
+        .address = BOARD_I2C_ADDR_PCA9685,
+        .scl_speed_hz = BOARD_PCA9685_I2C_HZ,
+        .pwm_freq_hz = BOARD_PCA9685_PWM_HZ,
+    };
+    pca9685_handle_t pwm;
+    if (pca9685_create(i2c_bus_handle(), &pwm_config, &pwm) != ESP_OK) {
+        ESP_LOGE(TAG, "PCA9685 unavailable: motors disabled");
+        return;
+    }
+    if (motors_init(pwm) != ESP_OK) {
+        ESP_LOGE(TAG, "Motors could not be initialised");
+    }
 }
 
 static void start_networking(void)

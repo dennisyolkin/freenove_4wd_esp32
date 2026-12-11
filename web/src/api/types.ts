@@ -24,6 +24,18 @@ export interface I2cScan {
   unexpected: number[] // addresses that answered but aren't in `devices`
 }
 
+export type Wheel = 'm1' | 'm2' | 'm3' | 'm4'
+
+/** POST /api/motors body. Speeds are percent -100..100; the motors stop after duration_ms (default 1000, max 5000). */
+export type MotorCommand =
+  | { left: number; right: number; duration_ms?: number }
+  | { wheel: Wheel; speed: number; duration_ms?: number }
+
+/** Response of POST /api/motors and /api/motors/stop: commanded speed of M1..M4. */
+export interface MotorsState {
+  wheels: [number, number, number, number]
+}
+
 /** GET /api/status */
 export interface Status {
   uptime_s: number

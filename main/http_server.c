@@ -5,6 +5,7 @@
 #include "esp_log.h"
 
 #include "api_i2c.h"
+#include "api_motors.h"
 #include "api_status.h"
 #include "web_ui.h"
 
@@ -20,6 +21,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(web_ui_register(server), TAG, "register /");
     ESP_RETURN_ON_ERROR(api_status_register(server), TAG, "register /api/status");
     ESP_RETURN_ON_ERROR(api_i2c_register(server), TAG, "register /api/i2c");
+    ESP_RETURN_ON_ERROR(api_motors_register(server), TAG, "register /api/motors");
     return ESP_OK;
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include "cJSON.h"
 #include "esp_err.h"
 #include "esp_http_server.h"
@@ -16,3 +18,18 @@ esp_err_t http_send_json(httpd_req_t *req, const cJSON *json);
  * `status` is a full status line such as HTTPD_400 or HTTPD_500 (from esp_http_server.h).
  */
 esp_err_t http_send_error(httpd_req_t *req, const char *status, const char *message);
+
+/**
+ * Read the request body and parse it as a JSON object.
+ * On success `*out` is a cJSON tree the caller must cJSON_Delete().
+ * On failure an error response (400/413/500) has already been sent and ESP_FAIL is returned;
+ * the handler should then just return ESP_OK.
+ */
+esp_err_t http_read_json(httpd_req_t *req, cJSON **out);
+
+/**
+ * Read an integer field from a JSON object.
+ * Returns false (with `*value` untouched) if the field is missing; sets `*valid` to false if it is
+ * present but not an integer within [min, max].
+ */
+bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *value, bool *valid);

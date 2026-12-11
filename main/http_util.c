@@ -40,3 +40,69 @@ esp_err_t http_send_error(httpd_req_t *req, const char *status, const char *mess
     cJSON_Delete(json);
     return err;
 }
+
+/* Request bodies are small JSON commands; anything bigger is rejected. */
+#define MAX_JSON_BODY 512
+/* Each receive timeout is the server's recv_wait_timeout (5 s by default). */
+#define MAX_RECV_TIMEOUTS 2
+
+esp_err_t http_read_json(httpd_req_t *req, cJSON **out)
+{
+    *out = NULL;
+    if (req->content_len == 0) {
+        http_send_error(req, HTTPD_400, "request body must be a JSON object");
+        return ESP_FAIL;
+    }
+    if (req->content_len > MAX_JSON_BODY) {
+        http_send_error(req, "413 Content Too Large", "request body too large");
+        return ESP_FAIL;
+    }
+
+    /* The body may arrive in several TCP segments: keep reading until we have content_len bytes. */
+    char body[MAX_JSON_BODY + 1];
+    size_t received = 0;
+    int timeouts = 0;
+    while (received < req->content_len) {
+        int n = httpd_req_recv(req, body + received, req->content_len - received);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= MAX_RECV_TIMEOUTS) {
+            continue; /* slow client: wait a little longer */
+        }
+        if (n <= 0) {
+            return ESP_FAIL; /* connection closed: nobody to answer */
+        }
+        received += n;
+    }
+    body[received] = '\0';
+
+    cJSON *json = cJSON_Parse(body);
+    if (!cJSON_IsObject(json)) {
+        cJSON_Delete(json); /* NULL-safe */
+        http_send_error(req, HTTPD_400, "request body must be a JSON object");
+        return ESP_FAIL;
+    }
+    *out = json;
+    return ESP_OK;
+}
+
+bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *value, bool *valid)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, name);
+    if (!item) {
+        return false;
+    }
+    /*
+     * JSON numbers are doubles: require a whole number in range. The range check comes
+     * before the (int) cast, because casting an out-of-range double is undefined in C.
+     */
+    if (!cJSON_IsNumber(item)) {
+        *valid = false;
+        return true;
+    }
+    double v = cJSON_GetNumberValue(item);
+    if (v < min || v > max || v != (double)(int)v) {
+        *valid = false;
+        return true;
+    }
+    *value = (int)v;
+    return true;
+}

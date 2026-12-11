@@ -1,0 +1,47 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+#include "pca9685.h"
+
+/*
+ * The car's four DC motors, driven through the PCA9685.
+ *
+ * Speeds are percent, -100..100 (negative = reverse, 0 = coast). Non-zero speeds are
+ * mapped above the motors' dead zone, so 1% already turns the wheel slowly.
+ *
+ * Safety: every command has a duration; when it expires the motors stop by themselves.
+ * A lost network request therefore can't leave the car driving away.
+ */
+
+typedef enum {
+    MOTOR_M1,   /* left side */
+    MOTOR_M2,   /* left side */
+    MOTOR_M3,   /* right side */
+    MOTOR_M4,   /* right side */
+    MOTOR_COUNT
+} motor_id_t;
+
+#define MOTORS_SPEED_MAX            100
+#define MOTORS_DURATION_DEFAULT_MS  1000
+#define MOTORS_DURATION_MAX_MS      5000
+
+/** Take control of the motors on `pwm` (shared PCA9685) and stop them. */
+esp_err_t motors_init(pca9685_handle_t pwm);
+
+/** False if motors_init() was not called or failed (e.g. PCA9685 missing). */
+bool motors_ready(void);
+
+/** Drive the left (M1, M2) and right (M3, M4) sides for `duration_ms`, then stop. */
+esp_err_t motors_set_sides(int left, int right, uint32_t duration_ms);
+
+/** Drive a single wheel for `duration_ms`, all other wheels stopped. For diagnostics. */
+esp_err_t motors_set_wheel(motor_id_t wheel, int speed, uint32_t duration_ms);
+
+/** Stop all motors immediately (coast). */
+esp_err_t motors_stop(void);
+
+/** Current commanded speed of each wheel (percent). */
+void motors_get_speeds(int speeds[MOTOR_COUNT]);

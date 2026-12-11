@@ -20,6 +20,9 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
   - [x] HTTP server + `/api/status`
   - [x] Web app skeleton, built and embedded by CMake
+- [ ] **Hardware drivers**
+  - [x] I²C bus + boot-time chip check (`/api/i2c`)
+  - [x] PCA9685 driver + motors (`/api/motors`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -69,7 +72,7 @@ GPIO 16/17 are used internally by the WROVER module's PSRAM and are not availabl
 | `0x5F` | PCA9685 16-channel PWM | 4 DC motors (via motor drivers) and 2 servos |
 | `0x20` | PCF8574 I/O expander | 3-channel line-tracking sensor |
 | `0x71` | VK16K33 LED driver | LED matrix ("emotion" display) |
-| `0x70` | PCA9685 *LED All Call* | Not a separate chip: the PCA9685 also answers this broadcast address after power-up |
+| `0x70` | PCA9685 *LED All Call* | Not a separate chip: the PCA9685 answers this broadcast address after power-up, until our driver disables it (so it only shows in the boot scan) |
 
 The boot log reports each chip as found or missing (`i2c_bus` tag); `GET /api/i2c` runs the same scan live.
 
@@ -111,7 +114,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── Kconfig.projbuild # "Minicar configuration" menu (Wi-Fi, hostname)
 │   ├── idf_component.yml # External components (mDNS, cJSON)
 │   ├── main.c            # app_main(): system init, wires modules together
-│   ├── board.h           # Pin numbers and I²C addresses (single source of truth)
+│   ├── board.h           # Pins, I²C addresses, motor channels (single source of truth)
 │   ├── i2c_bus.c/.h      # Shared I²C bus, scan and boot-time chip check
 │   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
 │   ├── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
@@ -119,7 +122,11 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── http_util.c/.h    # Shared JSON response / error helpers
 │   ├── api_status.c/.h   # GET /api/status
 │   ├── api_i2c.c/.h      # GET /api/i2c
+│   ├── motors.c/.h       # 4 DC motors: percent speeds, dead zone, auto-stop
+│   ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │   └── web_ui.c/.h       # GET / — serves the embedded web UI
+├── components/
+│   └── pca9685/          # Reusable PCA9685 16-channel PWM driver
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
 │   ├── index.html        # Page shell
 │   ├── vite.config.ts    # Dev proxy to the car, single-file build, gzip step
@@ -135,7 +142,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 └── CLAUDE.md             # Guidance for the AI pair-programmer
 ```
 
-The layout will grow (e.g. `components/` for hardware drivers) as features are added.
+Reusable chip drivers live in `components/`; car-specific modules (which channel drives which wheel) live in `main/`.
 
 ## Getting started
 
@@ -221,6 +228,8 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/` | Web UI (embedded, gzipped) |
 | `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, firmware version and partition, last reset reason |
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found`, plus `unexpected` addresses |
+| `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
+| `POST` | `/api/motors/stop` | Stop all motors immediately |
 
 ```bash
 curl http://minicar.local/api/status
@@ -237,6 +246,25 @@ curl http://minicar.local/api/status
 ```
 
 Errors are returned as `{"error": "<message>"}` with a matching HTTP status code.
+
+### Motors
+
+Speeds are percent, `-100..100` (negative = reverse). Any non-zero speed is mapped above the motors'
+dead zone (duty 1600/4096), so `1` already turns a wheel slowly. **Every command stops by itself**
+after `duration_ms` (default 1000, max 5000): a lost request can't leave the car driving away.
+
+```bash
+# Both sides forward at 60 % for 1 s
+curl -X POST http://minicar.local/api/motors -d '{"left":60,"right":60,"duration_ms":1000}'
+
+# One wheel (m1..m4) for diagnostics; the other wheels stop
+curl -X POST http://minicar.local/api/motors -d '{"wheel":"m1","speed":60}'
+
+curl -X POST http://minicar.local/api/motors/stop
+```
+
+M1/M2 are the left side, M3/M4 the right side. A motor that turns the wrong way is fixed with its
+`BOARD_MOTOR_Mx_DIRECTION` in `main/board.h`. The motors need the battery switched on.
 
 ## References
 

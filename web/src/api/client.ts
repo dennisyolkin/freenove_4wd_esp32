@@ -1,4 +1,4 @@
-import type { I2cScan, Status } from './types'
+import type { I2cScan, MotorCommand, MotorsState, Status } from './types'
 
 /** Give up on a request after this long; the car may be out of range. */
 const REQUEST_TIMEOUT_MS = 3000
@@ -15,25 +15,37 @@ export class ApiError extends Error {
 }
 
 /**
- * GET a JSON endpoint. `T` is a *generic* type parameter: the caller states what shape it expects.
+ * Call a JSON endpoint. `T` is a *generic* type parameter: the caller states what shape it expects.
  * Note: the `as T` cast is a promise to the compiler, not a runtime check — the C side must match types.ts.
  */
-async function getJson<T>(path: string): Promise<T> {
+async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+    response = await fetch(path, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   } catch (cause) {
     throw new ApiError(`${path}: ${cause instanceof Error ? cause.message : 'network error'}`)
   }
 
   if (!response.ok) {
-    throw new ApiError(`${path}: HTTP ${response.status}`, response.status)
+    // The firmware answers errors as {"error": "..."}; fall back to the status code.
+    const body = (await response.json().catch(() => null)) as { error?: string } | null
+    throw new ApiError(`${path}: ${body?.error ?? `HTTP ${response.status}`}`, response.status)
   }
   return (await response.json()) as T
 }
 
+function postJson<T>(path: string, body?: unknown): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
 /** All calls to the car go through this object. */
 export const api = {
-  getStatus: () => getJson<Status>('/api/status'),
-  getI2cScan: () => getJson<I2cScan>('/api/i2c'),
+  getStatus: () => requestJson<Status>('/api/status'),
+  getI2cScan: () => requestJson<I2cScan>('/api/i2c'),
+  setMotors: (command: MotorCommand) => postJson<MotorsState>('/api/motors', command),
+  stopMotors: () => postJson<MotorsState>('/api/motors/stop'),
 }
