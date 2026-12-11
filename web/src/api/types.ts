@@ -73,6 +73,14 @@ export interface LedMatrix {
   brightness: number
 }
 
+/** POST /api/buzzer body: [freq_hz (0 = pause, else 50..10000), duration_ms (10..5000)], max 32 notes / 10 s. */
+export type BuzzerNote = [freqHz: number, durationMs: number]
+
+/** Response of POST /api/buzzer and /api/buzzer/stop. */
+export interface BuzzerState {
+  playing: boolean
+}
+
 /** GET /api/status */
 export interface Status {
   uptime_s: number

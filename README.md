@@ -26,6 +26,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Servos on the pan-tilt head (`/api/servos`)
   - [x] Line-tracking sensor (`/api/line`)
   - [x] LED matrix (`/api/matrix`)
+  - [x] Buzzer (`/api/buzzer`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -60,7 +61,7 @@ Source: Freenove tutorial (pin table, schematic notes) and the vendor Arduino sk
 | 33 | Photoresistor ("search light", ADC1) | |
 | 12 | Ultrasonic Trig (output) | Strapping pin (flash voltage) — must be low at reset |
 | 15 | Ultrasonic Echo (input) | Strapping pin (boot log output) |
-| 2 | Buzzer | Strapping pin |
+| 2 | Buzzer + blue on-board LED | Strapping pin; the LED (via 1 kΩ to GND) lights while the buzzer sounds |
 | 0 | IR receiver | Strapping pin (boot mode) — the receiver idles high, so normal boot is unaffected |
 | 1 / 3 | UART0 TX / RX | USB serial (flashing, logs) |
 | 4, 5, 18, 19, 21, 22, 23, 25, 34, 35, 36, 39 | Camera data / sync / clock | Reserved for the camera; 34–39 are input-only |
@@ -130,14 +131,16 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── motors.c/.h       # 4 DC motors: percent speeds, dead zone, auto-stop
 │   │   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
 │   │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
-│   │   └── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
+│   │   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
+│   │   └── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_i2c.c/.h      # GET /api/i2c
 │       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │       ├── api_servos.c/.h   # GET/POST /api/servos
 │       ├── api_line.c/.h     # GET /api/line
-│       └── api_matrix.c/.h   # GET/POST /api/matrix
+│       ├── api_matrix.c/.h   # GET/POST /api/matrix
+│       └── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
 ├── components/
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
@@ -250,6 +253,8 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/api/line` | Line sensor: `{"left":false,"middle":true,"right":false}` |
 | `GET` | `/api/matrix` | LED matrix picture (8 text rows) and brightness |
 | `POST` | `/api/matrix` | Show a picture and/or set the brightness (see below) |
+| `POST` | `/api/buzzer` | Play a melody in the background (see below) |
+| `POST` | `/api/buzzer/stop` | Stop the buzzer immediately |
 
 ```bash
 curl http://minicar.local/api/status
@@ -329,6 +334,18 @@ curl -X POST http://minicar.local/api/matrix -d '{"rows":[
 
 If the module is mounted differently, `BOARD_MATRIX_FLIP_Y`, `_MIRROR_X` and `_SWAP_HALVES` in
 `main/board.h` fix the orientation.
+
+### Buzzer
+
+A passive buzzer on GPIO2: the frequency is the pitch, and it is loudest around 2 kHz. A melody is
+a list of `[freq_hz, duration_ms]` notes (`0` Hz = pause, else 50–10000 Hz; 10–5000 ms per note;
+at most 32 notes and 10 s). It plays in the background; a new melody replaces the current one.
+
+```bash
+curl -X POST http://minicar.local/api/buzzer -d '{"notes":[[2000,150]]}'
+curl -X POST http://minicar.local/api/buzzer -d '{"notes":[[2000,100],[0,100],[2000,100],[0,100],[2000,100]]}'
+curl -X POST http://minicar.local/api/buzzer/stop
+```
 
 ## References
 

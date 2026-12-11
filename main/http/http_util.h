@@ -27,6 +27,9 @@ esp_err_t http_send_error(httpd_req_t *req, const char *status, const char *mess
  */
 esp_err_t http_read_json(httpd_req_t *req, cJSON **out);
 
+/** Convert a JSON value to an int: true if it is a whole number within [min, max]. */
+bool http_json_to_int(const cJSON *item, int min, int max, int *value);
+
 /**
  * Read an integer field from a JSON object.
  * Returns false (with `*value` untouched) if the field is missing; sets `*valid` to false if it is

@@ -15,6 +15,15 @@
 #define BOARD_I2C_ADDR_PCF8574  0x20    /* 8-bit I/O expander: line-tracking sensor */
 #define BOARD_I2C_ADDR_VK16K33  0x71    /* LED matrix driver */
 
+/*
+ * ---- Buzzer: passive, on GPIO2, driven by the ESP32's LEDC PWM peripheral ----
+ * GPIO2 is a strapping pin (read at reset); LEDC only drives it once the firmware runs.
+ * The ESP32 board's blue LED is also on GPIO2 (1 kOhm to GND), so it lights while the buzzer sounds.
+ */
+#define BOARD_BUZZER_GPIO           2
+#define BOARD_BUZZER_LEDC_TIMER     0       /* LEDC timer: sets the frequency (pitch) */
+#define BOARD_BUZZER_LEDC_CHANNEL   0       /* LEDC channel: connects the timer to the pin */
+
 /* ---- PCA9685 PWM controller ---- */
 #define BOARD_PCA9685_I2C_HZ    400000  /* chip supports up to 1 MHz; 400 kHz is robust near motor noise */
 #define BOARD_PCA9685_PWM_HZ    50      /* fixed by the servos; the motors share this frequency */

@@ -1,5 +1,7 @@
 #include "http/http_util.h"
 
+#include <stdlib.h>
+
 #include "esp_log.h"
 
 static const char *TAG = "http_util";
@@ -42,7 +44,7 @@ esp_err_t http_send_error(httpd_req_t *req, const char *status, const char *mess
 }
 
 /* Request bodies are small JSON commands; anything bigger is rejected. */
-#define MAX_JSON_BODY 512
+#define MAX_JSON_BODY 1024
 /* Each receive timeout is the server's recv_wait_timeout (5 s by default). */
 #define MAX_RECV_TIMEOUTS 2
 
@@ -58,8 +60,15 @@ esp_err_t http_read_json(httpd_req_t *req, cJSON **out)
         return ESP_FAIL;
     }
 
-    /* The body may arrive in several TCP segments: keep reading until we have content_len bytes. */
-    char body[MAX_JSON_BODY + 1];
+    /*
+     * The body may arrive in several TCP segments: keep reading until we have content_len bytes.
+     * Heap, not stack: the HTTP server task has a small stack (4 KB by default).
+     */
+    char *body = malloc(req->content_len + 1);
+    if (!body) {
+        http_send_error(req, HTTPD_500, "out of memory");
+        return ESP_FAIL;
+    }
     size_t received = 0;
     int timeouts = 0;
     while (received < req->content_len) {
@@ -68,6 +77,7 @@ esp_err_t http_read_json(httpd_req_t *req, cJSON **out)
             continue; /* slow client: wait a little longer */
         }
         if (n <= 0) {
+            free(body);
             return ESP_FAIL; /* connection closed: nobody to answer */
         }
         received += n;
@@ -75,6 +85,7 @@ esp_err_t http_read_json(httpd_req_t *req, cJSON **out)
     body[received] = '\0';
 
     cJSON *json = cJSON_Parse(body);
+    free(body);
     if (!cJSON_IsObject(json)) {
         cJSON_Delete(json); /* NULL-safe */
         http_send_error(req, HTTPD_400, "request body must be a JSON object");
@@ -84,25 +95,31 @@ esp_err_t http_read_json(httpd_req_t *req, cJSON **out)
     return ESP_OK;
 }
 
+bool http_json_to_int(const cJSON *item, int min, int max, int *value)
+{
+    /*
+     * JSON numbers are doubles: require a whole number in range. The range check comes
+     * before the (int) cast, because casting an out-of-range double is undefined in C.
+     */
+    if (!cJSON_IsNumber(item)) {
+        return false;
+    }
+    double v = cJSON_GetNumberValue(item);
+    if (v < min || v > max || v != (double)(int)v) {
+        return false;
+    }
+    *value = (int)v;
+    return true;
+}
+
 bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *value, bool *valid)
 {
     const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, name);
     if (!item) {
         return false;
     }
-    /*
-     * JSON numbers are doubles: require a whole number in range. The range check comes
-     * before the (int) cast, because casting an out-of-range double is undefined in C.
-     */
-    if (!cJSON_IsNumber(item)) {
+    if (!http_json_to_int(item, min, max, value)) {
         *valid = false;
-        return true;
     }
-    double v = cJSON_GetNumberValue(item);
-    if (v < min || v > max || v != (double)(int)v) {
-        *valid = false;
-        return true;
-    }
-    *value = (int)v;
     return true;
 }
