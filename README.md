@@ -42,8 +42,33 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 | Battery voltage sense | ADC input |
 | Camera (OV2640 / GC0308) | Optional |
 
-Exact pin assignments and I²C addresses are documented as each module is implemented
-(source: the vendor tutorial and schematic).
+### Pinout
+
+Source: Freenove tutorial (pin table, schematic notes) and the vendor Arduino sketches.
+
+| GPIO | Function | Notes |
+|---|---|---|
+| 13 | I²C SDA | Shared bus, see I²C devices below |
+| 14 | I²C SCL | |
+| 32 | Battery voltage (ADC1) / WS2812 data | **Time-shared**: battery is read through a ~1:4 divider (8.4 V → ~2.1 V) on the same line that drives the LEDs |
+| 33 | Photoresistor ("search light", ADC1) | |
+| 12 | Ultrasonic Trig (output) | Strapping pin (flash voltage) — must be low at reset |
+| 15 | Ultrasonic Echo (input) | Strapping pin (boot log output) |
+| 2 | Buzzer | Strapping pin |
+| 0 | IR receiver | Strapping pin (boot mode) — the receiver idles high, so normal boot is unaffected |
+| 1 / 3 | UART0 TX / RX | USB serial (flashing, logs) |
+| 4, 5, 18, 19, 21, 22, 23, 25, 34, 35, 36, 39 | Camera data / sync / clock | Reserved for the camera; 34–39 are input-only |
+| 26 / 27 | Camera SCCB SDA / SCL | Separate bus for camera configuration |
+
+GPIO 16/17 are used internally by the WROVER module's PSRAM and are not available.
+
+### I²C devices (GPIO 13/14)
+
+| Address | Chip | Drives |
+|---|---|---|
+| `0x5F` | PCA9685 16-channel PWM | 4 DC motors (via motor drivers) and 2 servos |
+| `0x20` | PCF8574 I/O expander | 3-channel line-tracking sensor |
+| `0x71` | VK16K33 LED driver | LED matrix ("emotion" display) |
 
 ## Flash layout
 
