@@ -69,6 +69,15 @@ GPIO 16/17 are used internally by the WROVER module's PSRAM and are not availabl
 | `0x5F` | PCA9685 16-channel PWM | 4 DC motors (via motor drivers) and 2 servos |
 | `0x20` | PCF8574 I/O expander | 3-channel line-tracking sensor |
 | `0x71` | VK16K33 LED driver | LED matrix ("emotion" display) |
+| `0x70` | PCA9685 *LED All Call* | Not a separate chip: the PCA9685 also answers this broadcast address after power-up |
+
+The boot log reports each chip as found or missing (`i2c_bus` tag); `GET /api/i2c` runs the same scan live.
+
+> [!WARNING]
+> On USB power alone, the PCA9685 and PCF8574 work, but the **LED matrix gets no proper supply** and its
+> input protection diodes pull SDA/SCL low. That blocks the **whole** I²C bus (every transfer times out,
+> and resetting the ESP32 doesn't help). With the matrix connected, switch the battery on, or unplug
+> the matrix while working on USB only.
 
 ## Flash layout
 
@@ -102,11 +111,14 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── Kconfig.projbuild # "Minicar configuration" menu (Wi-Fi, hostname)
 │   ├── idf_component.yml # External components (mDNS, cJSON)
 │   ├── main.c            # app_main(): system init, wires modules together
+│   ├── board.h           # Pin numbers and I²C addresses (single source of truth)
+│   ├── i2c_bus.c/.h      # Shared I²C bus, scan and boot-time chip check
 │   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
 │   ├── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
 │   ├── http_server.c/.h  # HTTP server setup + route table
 │   ├── http_util.c/.h    # Shared JSON response / error helpers
 │   ├── api_status.c/.h   # GET /api/status
+│   ├── api_i2c.c/.h      # GET /api/i2c
 │   └── web_ui.c/.h       # GET / — serves the embedded web UI
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
 │   ├── index.html        # Page shell
@@ -208,6 +220,7 @@ The car is expected at `http://minicar.local`; use another address with
 |---|---|---|
 | `GET` | `/` | Web UI (embedded, gzipped) |
 | `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, firmware version and partition, last reset reason |
+| `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found`, plus `unexpected` addresses |
 
 ```bash
 curl http://minicar.local/api/status

@@ -2,7 +2,7 @@
  * Freenove 4WD Car (ESP32) firmware — entry point.
  *
  * main.c only initialises shared system services and wires modules together;
- * the actual functionality lives in its own modules (wifi.c, discovery.c, ...).
+ * the actual functionality lives in its own modules (wifi.c, i2c_bus.c, ...).
  */
 
 #include <stdbool.h>
@@ -15,6 +15,7 @@
 
 #include "discovery.h"
 #include "http_server.h"
+#include "i2c_bus.h"
 #include "wifi.h"
 
 static const char *TAG = "main";
@@ -33,12 +34,18 @@ static void init_nvs(void)
     ESP_ERROR_CHECK(err);
 }
 
-void app_main(void)
+/* Car hardware on the I2C bus. Failures are logged, not fatal: the car stays reachable for diagnostics. */
+static void start_hardware(void)
 {
-    ESP_LOGI(TAG, "Starting %s", CONFIG_MINICAR_HOSTNAME);
+    if (i2c_bus_init() != ESP_OK) {
+        ESP_LOGE(TAG, "I2C bus could not be created");
+        return;
+    }
+    i2c_bus_check(); /* logs found/missing chips */
+}
 
-    /* System-wide services shared by all networking modules. */
-    init_nvs();
+static void start_networking(void)
+{
     ESP_ERROR_CHECK(esp_netif_init());                /* TCP/IP stack */
     ESP_ERROR_CHECK(esp_event_loop_create_default()); /* default event loop for system events */
 
@@ -64,4 +71,13 @@ void app_main(void)
         ESP_LOGW(TAG, "Not connected after %d s, still trying in the background",
                  WIFI_CONNECT_TIMEOUT_MS / 1000);
     }
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "Starting %s", CONFIG_MINICAR_HOSTNAME);
+
+    init_nvs();
+    start_hardware();
+    start_networking();
 }

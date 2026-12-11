@@ -1,4 +1,4 @@
-import type { Status } from './types'
+import type { I2cScan, Status } from './types'
 
 /** Give up on a request after this long; the car may be out of range. */
 const REQUEST_TIMEOUT_MS = 3000
@@ -35,4 +35,5 @@ async function getJson<T>(path: string): Promise<T> {
 /** All calls to the car go through this object. */
 export const api = {
   getStatus: () => getJson<Status>('/api/status'),
+  getI2cScan: () => getJson<I2cScan>('/api/i2c'),
 }

@@ -5,11 +5,14 @@ idf_component_register(SRCS "main.c"
                             "http_util.c"
                             "api_status.c"
                             "web_ui.c"
+                            "i2c_bus.c"
+                            "api_i2c.c"
                        INCLUDE_DIRS "."
                        # ESP-IDF components used by this one
                        # (espressif/mdns and espressif/cjson come from idf_component.yml)
                        PRIV_REQUIRES esp_wifi esp_netif esp_event nvs_flash lwip
-                                     esp_http_server esp_timer esp_app_format app_update)
+                                     esp_http_server esp_timer esp_app_format app_update
+                                     esp_driver_i2c)
 
 # -----------------------------------------------------------------------------
 # Web UI: build web/ with npm and embed the gzipped result into the firmware.
