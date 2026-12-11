@@ -1,20 +1,25 @@
 idf_component_register(SRCS "main.c"
-                            "wifi.c"
-                            "discovery.c"
-                            "http_server.c"
-                            "http_util.c"
-                            "api_status.c"
-                            "web_ui.c"
-                            "i2c_bus.c"
-                            "api_i2c.c"
-                            "motors.c"
-                            "api_motors.c"
-                            "servos.c"
-                            "api_servos.c"
-                            "line_sensor.c"
-                            "api_line.c"
-                            "led_matrix.c"
-                            "api_matrix.c"
+                            # net/: connectivity
+                            "net/wifi.c"
+                            "net/discovery.c"
+                            # http/: web server plumbing
+                            "http/http_server.c"
+                            "http/http_util.c"
+                            "http/web_ui.c"
+                            # hardware/: this car's devices, built on the drivers in components/
+                            "hardware/i2c_bus.c"
+                            "hardware/motors.c"
+                            "hardware/servos.c"
+                            "hardware/line_sensor.c"
+                            "hardware/led_matrix.c"
+                            # api/: one file per REST resource
+                            "api/api_status.c"
+                            "api/api_i2c.c"
+                            "api/api_motors.c"
+                            "api/api_servos.c"
+                            "api/api_line.c"
+                            "api/api_matrix.c"
+                       # Includes are written from main/: #include "hardware/motors.h"
                        INCLUDE_DIRS "."
                        # ESP-IDF components used by this one
                        # (espressif/mdns and espressif/cjson come from idf_component.yml)
@@ -66,5 +71,5 @@ add_custom_command(
     VERBATIM)
 add_custom_target(web_ui_bundle DEPENDS "${WEB_BUNDLE}")
 
-# 3. Embed into the app. Exposes _binary_index_html_gz_start/_end (see web_ui.c).
+# 3. Embed into the app. Exposes _binary_index_html_gz_start/_end (see http/web_ui.c).
 target_add_binary_data(${COMPONENT_LIB} "${WEB_BUNDLE}" BINARY DEPENDS web_ui_bundle)

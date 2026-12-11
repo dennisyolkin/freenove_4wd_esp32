@@ -1,4 +1,4 @@
-#include "servos.h"
+#include "hardware/servos.h"
 
 #include <string.h>
 

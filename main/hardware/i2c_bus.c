@@ -1,4 +1,4 @@
-#include "i2c_bus.h"
+#include "hardware/i2c_bus.h"
 
 #include "esp_check.h"
 #include "esp_log.h"

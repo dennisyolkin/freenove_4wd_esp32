@@ -1,4 +1,4 @@
-#include "discovery.h"
+#include "net/discovery.h"
 
 #include "esp_check.h"
 #include "esp_log.h"

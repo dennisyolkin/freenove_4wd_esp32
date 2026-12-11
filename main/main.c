@@ -2,7 +2,7 @@
  * Freenove 4WD Car (ESP32) firmware — entry point.
  *
  * main.c only initialises shared system services and wires modules together;
- * the actual functionality lives in its own modules (wifi.c, i2c_bus.c, ...).
+ * the actual functionality lives in its own modules (net/, http/, hardware/, api/).
  */
 
 #include <stdbool.h>
@@ -13,16 +13,17 @@
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 
-#include "discovery.h"
-#include "http_server.h"
-#include "board.h"
-#include "i2c_bus.h"
-#include "led_matrix.h"
-#include "line_sensor.h"
-#include "motors.h"
 #include "pca9685.h"
-#include "servos.h"
-#include "wifi.h"
+
+#include "board.h"
+#include "hardware/i2c_bus.h"
+#include "hardware/led_matrix.h"
+#include "hardware/line_sensor.h"
+#include "hardware/motors.h"
+#include "hardware/servos.h"
+#include "http/http_server.h"
+#include "net/discovery.h"
+#include "net/wifi.h"
 
 static const char *TAG = "main";
 

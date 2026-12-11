@@ -1,4 +1,4 @@
-#include "line_sensor.h"
+#include "hardware/line_sensor.h"
 
 #include "esp_check.h"
 #include "esp_log.h"

@@ -1,9 +1,9 @@
-#include "api_line.h"
+#include "api/api_line.h"
 
 #include "cJSON.h"
 
-#include "http_util.h"
-#include "line_sensor.h"
+#include "http/http_util.h"
+#include "hardware/line_sensor.h"
 
 #define HTTPD_503 "503 Service Unavailable"
 

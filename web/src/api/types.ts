@@ -1,6 +1,6 @@
 /*
  * Shapes of the JSON returned by the firmware's HTTP API.
- * Keep in sync with the C handlers in main/api_*.c.
+ * Keep in sync with the C handlers in main/api/api_*.c.
  */
 
 /**

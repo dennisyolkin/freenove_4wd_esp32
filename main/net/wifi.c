@@ -1,4 +1,4 @@
-#include "wifi.h"
+#include "net/wifi.h"
 
 #include <string.h>
 

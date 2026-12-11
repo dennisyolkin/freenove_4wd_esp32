@@ -1,12 +1,12 @@
-#include "api_motors.h"
+#include "api/api_motors.h"
 
 #include <string.h>
 
 #include "cJSON.h"
 #include "esp_log.h"
 
-#include "http_util.h"
-#include "motors.h"
+#include "http/http_util.h"
+#include "hardware/motors.h"
 
 static const char *TAG = "api_motors";
 

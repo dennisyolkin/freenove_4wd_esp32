@@ -1,16 +1,16 @@
-#include "http_server.h"
+#include "http/http_server.h"
 
 #include "esp_check.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 
-#include "api_i2c.h"
-#include "api_line.h"
-#include "api_matrix.h"
-#include "api_motors.h"
-#include "api_servos.h"
-#include "api_status.h"
-#include "web_ui.h"
+#include "api/api_i2c.h"
+#include "api/api_line.h"
+#include "api/api_matrix.h"
+#include "api/api_motors.h"
+#include "api/api_servos.h"
+#include "api/api_status.h"
+#include "http/web_ui.h"
 
 static const char *TAG = "http_server";
 

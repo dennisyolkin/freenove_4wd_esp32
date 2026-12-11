@@ -1,10 +1,10 @@
-#include "api_i2c.h"
+#include "api/api_i2c.h"
 
 #include "cJSON.h"
 #include "esp_log.h"
 
-#include "http_util.h"
-#include "i2c_bus.h"
+#include "http/http_util.h"
+#include "hardware/i2c_bus.h"
 
 static const char *TAG = "api_i2c";
 

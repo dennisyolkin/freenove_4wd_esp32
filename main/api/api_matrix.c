@@ -1,12 +1,12 @@
-#include "api_matrix.h"
+#include "api/api_matrix.h"
 
 #include <string.h>
 
 #include "cJSON.h"
 #include "esp_log.h"
 
-#include "http_util.h"
-#include "led_matrix.h"
+#include "http/http_util.h"
+#include "hardware/led_matrix.h"
 
 static const char *TAG = "api_matrix";
 

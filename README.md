@@ -118,22 +118,26 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── idf_component.yml # External components (mDNS, cJSON)
 │   ├── main.c            # app_main(): system init, wires modules together
 │   ├── board.h           # Pins, I²C addresses, motor channels (single source of truth)
-│   ├── i2c_bus.c/.h      # Shared I²C bus, scan and boot-time chip check
-│   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
-│   ├── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
-│   ├── http_server.c/.h  # HTTP server setup + route table
-│   ├── http_util.c/.h    # Shared JSON response / error helpers
-│   ├── api_status.c/.h   # GET /api/status
-│   ├── api_i2c.c/.h      # GET /api/i2c
-│   ├── motors.c/.h       # 4 DC motors: percent speeds, dead zone, auto-stop
-│   ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
-│   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
-│   ├── api_servos.c/.h   # GET/POST /api/servos
-│   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
-│   ├── api_line.c/.h     # GET /api/line
-│   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
-│   ├── api_matrix.c/.h   # GET/POST /api/matrix
-│   └── web_ui.c/.h       # GET / — serves the embedded web UI
+│   ├── net/              # Connectivity
+│   │   ├── wifi.c/.h         # Wi-Fi station connection + auto-reconnect
+│   │   └── discovery.c/.h    # mDNS announcement (<hostname>.local, _http._tcp)
+│   ├── http/             # Web server plumbing
+│   │   ├── http_server.c/.h  # HTTP server setup + route table
+│   │   ├── http_util.c/.h    # Shared JSON request / response / error helpers
+│   │   └── web_ui.c/.h       # GET / — serves the embedded web UI
+│   ├── hardware/         # This car's devices, built on the drivers in components/
+│   │   ├── i2c_bus.c/.h      # Shared I²C bus, scan and boot-time chip check
+│   │   ├── motors.c/.h       # 4 DC motors: percent speeds, dead zone, auto-stop
+│   │   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
+│   │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
+│   │   └── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
+│   └── api/              # One file per REST resource
+│       ├── api_status.c/.h   # GET /api/status
+│       ├── api_i2c.c/.h      # GET /api/i2c
+│       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
+│       ├── api_servos.c/.h   # GET/POST /api/servos
+│       ├── api_line.c/.h     # GET /api/line
+│       └── api_matrix.c/.h   # GET/POST /api/matrix
 ├── components/
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
@@ -144,7 +148,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   └── src/
 │       ├── main.tsx      # Entry point
 │       ├── app.tsx       # Page layout
-│       ├── api/          # Typed API client + JSON types (mirror main/api_*.c)
+│       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
 │       ├── state/        # Signals: shared state and data loading
 │       ├── components/   # UI components, each with its own CSS module
 │       ├── styles/       # Global styles and theme variables

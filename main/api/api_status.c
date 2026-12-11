@@ -1,4 +1,4 @@
-#include "api_status.h"
+#include "api/api_status.h"
 
 #include <stdio.h>
 
@@ -8,8 +8,8 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 
-#include "http_util.h"
-#include "wifi.h"
+#include "http/http_util.h"
+#include "net/wifi.h"
 
 /* Why the chip last (re)started — e.g. "panic" means a crash, "brownout" a voltage dip. */
 static const char *reset_reason_str(esp_reset_reason_t reason)
