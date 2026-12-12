@@ -28,6 +28,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] LED matrix (`/api/matrix`)
   - [x] Buzzer (`/api/buzzer`)
   - [x] Battery voltage (in `/api/status`)
+  - [x] Ultrasonic distance (`/api/distance`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -134,7 +135,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
 │   │   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
 │   │   ├── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
-│   │   └── battery.c/.h      # Battery voltage via ADC1 + factory calibration
+│   │   ├── battery.c/.h      # Battery voltage via ADC1 + factory calibration
+│   │   └── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_i2c.c/.h      # GET /api/i2c
@@ -142,8 +144,10 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_servos.c/.h   # GET/POST /api/servos
 │       ├── api_line.c/.h     # GET /api/line
 │       ├── api_matrix.c/.h   # GET/POST /api/matrix
-│       └── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
+│       ├── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
+│       └── api_distance.c/.h # GET /api/distance
 ├── components/
+│   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
 │   └── pcf8574/          # Reusable PCF8574 8-bit I/O expander driver
@@ -257,6 +261,7 @@ The car is expected at `http://minicar.local`; use another address with
 | `POST` | `/api/matrix` | Show a picture and/or set the brightness (see below) |
 | `POST` | `/api/buzzer` | Play a melody in the background (see below) |
 | `POST` | `/api/buzzer/stop` | Stop the buzzer immediately |
+| `GET` | `/api/distance` | Ultrasonic distance in mm, or `null` when nothing is in range |
 
 ```bash
 curl http://minicar.local/api/status
@@ -353,6 +358,17 @@ at most 32 notes and 10 s). It plays in the background; a new melody replaces th
 curl -X POST http://minicar.local/api/buzzer -d '{"notes":[[2000,150]]}'
 curl -X POST http://minicar.local/api/buzzer -d '{"notes":[[2000,100],[0,100],[2000,100],[0,100],[2000,100]]}'
 curl -X POST http://minicar.local/api/buzzer/stop
+```
+
+### Distance
+
+The HC-SR04 holds its Echo pin high for the sound's round trip; the ESP32's MCPWM capture unit
+timestamps both edges in hardware, and distance = time × 343 m/s ÷ 2. Each request returns the
+median of 3 pings (about 180 ms), which ignores an occasional bad reading. Reliable range is about
+2–200 cm; soft or steeply angled surfaces may reflect no echo, which gives `null`.
+
+```bash
+curl http://minicar.local/api/distance     # {"distance_mm": 532}
 ```
 
 ## References

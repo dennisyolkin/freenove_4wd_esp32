@@ -2,6 +2,7 @@ import type {
   BuzzerNote,
   BuzzerState,
   I2cScan,
+  Distance,
   LedMatrix,
   LineSensor,
   MotorCommand,
@@ -66,4 +67,5 @@ export const api = {
   setMatrix: (command: Partial<LedMatrix>) => postJson<LedMatrix>('/api/matrix', command),
   playBuzzer: (notes: BuzzerNote[]) => postJson<BuzzerState>('/api/buzzer', { notes }),
   stopBuzzer: () => postJson<BuzzerState>('/api/buzzer/stop'),
+  getDistance: () => requestJson<Distance>('/api/distance'),
 }

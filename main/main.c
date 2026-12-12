@@ -23,6 +23,7 @@
 #include "hardware/line_sensor.h"
 #include "hardware/motors.h"
 #include "hardware/servos.h"
+#include "hardware/ultrasonic.h"
 #include "http/http_server.h"
 #include "net/discovery.h"
 #include "net/wifi.h"
@@ -73,6 +74,9 @@ static void start_hardware(void)
     }
     if (battery_init() != ESP_OK) {
         ESP_LOGE(TAG, "Battery monitor unavailable");
+    }
+    if (ultrasonic_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Ultrasonic sensor unavailable");
     }
 
     if (i2c_bus_init() != ESP_OK) {

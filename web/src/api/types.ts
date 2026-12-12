@@ -81,6 +81,11 @@ export interface BuzzerState {
   playing: boolean
 }
 
+/** GET /api/distance: null when no echo came back (nothing in range). */
+export interface Distance {
+  distance_mm: number | null
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =

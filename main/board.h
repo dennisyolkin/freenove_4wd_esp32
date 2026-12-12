@@ -35,6 +35,14 @@
 #define BOARD_BATTERY_CELLS             2
 #define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
 
+/*
+ * ---- Ultrasonic sensor (HC-SR04) at the front ----
+ * Both are strapping pins: GPIO12 must not be high at reset (it would select 1.8 V flash);
+ * Trig is an input on the sensor, so only our code drives it, and only after boot.
+ */
+#define BOARD_ULTRASONIC_TRIG_GPIO  12
+#define BOARD_ULTRASONIC_ECHO_GPIO  15
+
 /* ---- PCA9685 PWM controller ---- */
 #define BOARD_PCA9685_I2C_HZ    400000  /* chip supports up to 1 MHz; 400 kHz is robust near motor noise */
 #define BOARD_PCA9685_PWM_HZ    50      /* fixed by the servos; the motors share this frequency */
