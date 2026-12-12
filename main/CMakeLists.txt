@@ -13,6 +13,7 @@ idf_component_register(SRCS "main.c"
                             "hardware/line_sensor.c"
                             "hardware/led_matrix.c"
                             "hardware/buzzer.c"
+                            "hardware/battery.c"
                             # api/: one file per REST resource
                             "api/api_status.c"
                             "api/api_i2c.c"
@@ -27,7 +28,7 @@ idf_component_register(SRCS "main.c"
                        # (espressif/mdns and espressif/cjson come from idf_component.yml)
                        PRIV_REQUIRES esp_wifi esp_netif esp_event nvs_flash lwip
                                      esp_http_server esp_timer esp_app_format app_update
-                                     esp_driver_i2c esp_driver_ledc pca9685 pcf8574 ht16k33)
+                                     esp_driver_i2c esp_driver_ledc esp_adc pca9685 pcf8574 ht16k33)
 
 # -----------------------------------------------------------------------------
 # Web UI: build web/ with npm and embed the gzipped result into the firmware.

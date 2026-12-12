@@ -82,6 +82,10 @@ export interface BuzzerState {
 }
 
 /** GET /api/status */
+/** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
+export type BatteryStatus =
+  { present: true; voltage_mv: number; percent: number } | { present: false }
+
 export interface Status {
   uptime_s: number
   heap: {
@@ -89,6 +93,8 @@ export interface Status {
     min_free: number
   }
   wifi: WifiStatus
+  /** null if the battery can't be read */
+  battery: BatteryStatus | null
   firmware: {
     version: string
     idf: string

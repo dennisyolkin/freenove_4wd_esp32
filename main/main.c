@@ -16,6 +16,7 @@
 #include "pca9685.h"
 
 #include "board.h"
+#include "hardware/battery.h"
 #include "hardware/buzzer.h"
 #include "hardware/i2c_bus.h"
 #include "hardware/led_matrix.h"
@@ -69,6 +70,9 @@ static void start_hardware(void)
     /* GPIO devices first: they work even if the I2C bus is blocked. */
     if (buzzer_init() != ESP_OK) {
         ESP_LOGE(TAG, "Buzzer unavailable");
+    }
+    if (battery_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Battery monitor unavailable");
     }
 
     if (i2c_bus_init() != ESP_OK) {

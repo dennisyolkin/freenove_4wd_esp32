@@ -24,6 +24,17 @@
 #define BOARD_BUZZER_LEDC_TIMER     0       /* LEDC timer: sets the frequency (pitch) */
 #define BOARD_BUZZER_LEDC_CHANNEL   0       /* LEDC channel: connects the timer to the pin */
 
+/*
+ * ---- Battery: 2 x 18650 Li-ion in series, measured on GPIO32 (ADC1) through a ~1:4 divider ----
+ * GPIO32 is also the WS2812 data line; the two must take turns once the LEDs are implemented.
+ * DIVIDER_X1000: battery voltage / pin voltage, times 1000 (fixed point, no float).
+ * Calibrate with a multimeter: new = old * multimeter_mv / reported_mv.
+ */
+#define BOARD_BATTERY_GPIO              32
+#define BOARD_BATTERY_DIVIDER_X1000     4000
+#define BOARD_BATTERY_CELLS             2
+#define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
+
 /* ---- PCA9685 PWM controller ---- */
 #define BOARD_PCA9685_I2C_HZ    400000  /* chip supports up to 1 MHz; 400 kHz is robust near motor noise */
 #define BOARD_PCA9685_PWM_HZ    50      /* fixed by the servos; the motors share this frequency */

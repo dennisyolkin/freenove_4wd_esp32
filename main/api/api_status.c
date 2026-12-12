@@ -8,6 +8,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 
+#include "hardware/battery.h"
 #include "http/http_util.h"
 #include "net/wifi.h"
 
@@ -60,6 +61,22 @@ static void add_wifi(cJSON *root)
     cJSON_AddStringToObject(wifi, "ip", ip);
 }
 
+/* {"present": true, "voltage_mv": 7620, "percent": 63}, {"present": false}, or null if unreadable. */
+static void add_battery(cJSON *root)
+{
+    battery_reading_t reading;
+    if (!battery_ready() || battery_read(&reading) != ESP_OK) {
+        cJSON_AddNullToObject(root, "battery");
+        return;
+    }
+    cJSON *battery = cJSON_AddObjectToObject(root, "battery");
+    cJSON_AddBoolToObject(battery, "present", reading.present);
+    if (reading.present) {
+        cJSON_AddNumberToObject(battery, "voltage_mv", reading.voltage_mv);
+        cJSON_AddNumberToObject(battery, "percent", reading.percent);
+    }
+}
+
 static void add_firmware(cJSON *root)
 {
     /* Embedded at build time; `version` comes from `git describe` (e.g. "e4e1e12-dirty"). */
@@ -87,6 +104,7 @@ static esp_err_t handle_get_status(httpd_req_t *req)
     cJSON_AddNumberToObject(root, "uptime_s", (double)(esp_timer_get_time() / 1000000));
     add_heap(root);
     add_wifi(root);
+    add_battery(root);
     add_firmware(root);
     cJSON_AddStringToObject(root, "reset_reason", reset_reason_str(esp_reset_reason()));
 

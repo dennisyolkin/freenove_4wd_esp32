@@ -27,6 +27,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Line-tracking sensor (`/api/line`)
   - [x] LED matrix (`/api/matrix`)
   - [x] Buzzer (`/api/buzzer`)
+  - [x] Battery voltage (in `/api/status`)
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
@@ -132,7 +133,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── servos.c/.h       # Pan/tilt servos: angle limits, home position
 │   │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
 │   │   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
-│   │   └── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
+│   │   ├── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
+│   │   └── battery.c/.h      # Battery voltage via ADC1 + factory calibration
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_i2c.c/.h      # GET /api/i2c
@@ -244,7 +246,7 @@ The car is expected at `http://minicar.local`; use another address with
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/` | Web UI (embedded, gzipped) |
-| `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, firmware version and partition, last reset reason |
+| `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, battery, firmware version and partition, last reset reason |
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
@@ -265,12 +267,18 @@ curl http://minicar.local/api/status
   "uptime_s": 1234,
   "heap": { "free": 182340, "min_free": 170112 },
   "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
+  "battery": { "present": true, "voltage_mv": 8100, "percent": 85 },
   "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0" },
   "reset_reason": "power_on"
 }
 ```
 
 Errors are returned as `{"error": "<message>"}` with a matching HTTP status code.
+
+`battery` is `{"present": false}` when the battery is switched off (USB power only), and `null` if it
+can't be read. `percent` is a rough estimate from a Li-ion voltage table; the voltage drops a little
+while the motors run. To calibrate, measure the battery with a multimeter and adjust
+`BOARD_BATTERY_DIVIDER_X1000` in `main/board.h`: new = old × multimeter_mv / reported_mv.
 
 ### Motors
 

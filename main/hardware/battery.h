@@ -1,0 +1,25 @@
+#pragma once
+
+#include <stdbool.h>
+
+#include "esp_err.h"
+
+/*
+ * Battery voltage, measured by the ESP32's ADC through the board's voltage divider.
+ * The voltage sags while the motors draw current, so readings taken while driving are lower.
+ */
+
+typedef struct {
+    bool present;       /* false: battery switched off or the car runs on USB only */
+    int voltage_mv;     /* battery voltage in millivolts */
+    int percent;        /* rough state of charge 0..100 from a Li-ion voltage table; 0 if not present */
+} battery_reading_t;
+
+/** Set up the ADC channel and its calibration. */
+esp_err_t battery_init(void);
+
+/** False if battery_init() was not called or failed. */
+bool battery_ready(void);
+
+/** Measure now (averages several samples, about 1 ms). */
+esp_err_t battery_read(battery_reading_t *out);
