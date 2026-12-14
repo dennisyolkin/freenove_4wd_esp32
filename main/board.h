@@ -43,6 +43,14 @@
 #define BOARD_ULTRASONIC_TRIG_GPIO  12
 #define BOARD_ULTRASONIC_ECHO_GPIO  15
 
+/*
+ * ---- IR receiver (38 kHz, NEC remote) ----
+ * GPIO0 is the boot-mode strapping pin (low at reset = download mode) and also has the BOOT
+ * button; the receiver's output idles high, so it doesn't disturb booting.
+ */
+#define BOARD_IR_GPIO               0
+#define BOARD_IR_REMOTE_ADDRESS     0x00    /* NEC address of the kit's 21-key remote */
+
 /* ---- PCA9685 PWM controller ---- */
 #define BOARD_PCA9685_I2C_HZ    400000  /* chip supports up to 1 MHz; 400 kHz is robust near motor noise */
 #define BOARD_PCA9685_PWM_HZ    50      /* fixed by the servos; the motors share this frequency */

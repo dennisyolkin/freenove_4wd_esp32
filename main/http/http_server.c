@@ -6,6 +6,7 @@
 
 #include "api/api_buzzer.h"
 #include "api/api_distance.h"
+#include "api/api_ir.h"
 #include "api/api_i2c.h"
 #include "api/api_line.h"
 #include "api/api_matrix.h"
@@ -32,6 +33,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(api_matrix_register(server), TAG, "register /api/matrix");
     ESP_RETURN_ON_ERROR(api_buzzer_register(server), TAG, "register /api/buzzer");
     ESP_RETURN_ON_ERROR(api_distance_register(server), TAG, "register /api/distance");
+    ESP_RETURN_ON_ERROR(api_ir_register(server), TAG, "register /api/ir");
     return ESP_OK;
 }
 

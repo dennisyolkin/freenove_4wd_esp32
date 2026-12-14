@@ -86,6 +86,24 @@ export interface Distance {
   distance_mm: number | null
 }
 
+/**
+ * The last key press on the IR remote. key is null for codes not in the kit remote's table.
+ * repeats: repeat codes since the press (~one per 108 ms held); age_ms: since the last signal.
+ */
+export interface IrKey {
+  address: number
+  command: number
+  key: string | null
+  repeats: number
+  age_ms: number
+}
+
+/** GET /api/ir: last is null until a key was received. */
+export interface IrState {
+  last: IrKey | null
+  presses: number
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =

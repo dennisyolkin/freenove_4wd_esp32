@@ -15,6 +15,7 @@ idf_component_register(SRCS "main.c"
                             "hardware/buzzer.c"
                             "hardware/battery.c"
                             "hardware/ultrasonic.c"
+                            "hardware/ir_remote.c"
                             # api/: one file per REST resource
                             "api/api_status.c"
                             "api/api_i2c.c"
@@ -24,13 +25,14 @@ idf_component_register(SRCS "main.c"
                             "api/api_matrix.c"
                             "api/api_buzzer.c"
                             "api/api_distance.c"
+                            "api/api_ir.c"
                        # Includes are written from main/: #include "hardware/motors.h"
                        INCLUDE_DIRS "."
                        # ESP-IDF components used by this one
                        # (espressif/mdns and espressif/cjson come from idf_component.yml)
                        PRIV_REQUIRES esp_wifi esp_netif esp_event nvs_flash lwip
                                      esp_http_server esp_timer esp_app_format app_update
-                                     esp_driver_i2c esp_driver_ledc esp_adc pca9685 pcf8574 ht16k33 hcsr04)
+                                     esp_driver_i2c esp_driver_ledc esp_adc pca9685 pcf8574 ht16k33 hcsr04 nec_rx)
 
 # -----------------------------------------------------------------------------
 # Web UI: build web/ with npm and embed the gzipped result into the firmware.

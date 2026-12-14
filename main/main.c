@@ -19,6 +19,7 @@
 #include "hardware/battery.h"
 #include "hardware/buzzer.h"
 #include "hardware/i2c_bus.h"
+#include "hardware/ir_remote.h"
 #include "hardware/led_matrix.h"
 #include "hardware/line_sensor.h"
 #include "hardware/motors.h"
@@ -77,6 +78,9 @@ static void start_hardware(void)
     }
     if (ultrasonic_init() != ESP_OK) {
         ESP_LOGE(TAG, "Ultrasonic sensor unavailable");
+    }
+    if (ir_remote_init() != ESP_OK) {
+        ESP_LOGE(TAG, "IR receiver unavailable");
     }
 
     if (i2c_bus_init() != ESP_OK) {

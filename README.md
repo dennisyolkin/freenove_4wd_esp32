@@ -32,6 +32,8 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **IR remote** — drive the car with the included IR remote control
+  - [x] Receive and decode keys (`/api/ir`)
+  - [ ] Key actions: driving, servos, horn
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
 ## Hardware
@@ -136,7 +138,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
 │   │   ├── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
 │   │   ├── battery.c/.h      # Battery voltage via ADC1 + factory calibration
-│   │   └── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
+│   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
+│   │   └── ir_remote.c/.h    # Kit remote: key table, last key received
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_i2c.c/.h      # GET /api/i2c
@@ -145,10 +148,12 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_line.c/.h     # GET /api/line
 │       ├── api_matrix.c/.h   # GET/POST /api/matrix
 │       ├── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
-│       └── api_distance.c/.h # GET /api/distance
+│       ├── api_distance.c/.h # GET /api/distance
+│       └── api_ir.c/.h       # GET /api/ir
 ├── components/
 │   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
+│   ├── nec_rx/           # Reusable NEC IR receiver (RMT)
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
 │   └── pcf8574/          # Reusable PCF8574 8-bit I/O expander driver
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
@@ -262,6 +267,7 @@ The car is expected at `http://minicar.local`; use another address with
 | `POST` | `/api/buzzer` | Play a melody in the background (see below) |
 | `POST` | `/api/buzzer/stop` | Stop the buzzer immediately |
 | `GET` | `/api/distance` | Ultrasonic distance in mm, or `null` when nothing is in range |
+| `GET` | `/api/ir` | Last key received from the IR remote, and the number of presses |
 
 ```bash
 curl http://minicar.local/api/status
@@ -369,6 +375,33 @@ median of 3 pings (about 180 ms), which ignores an occasional bad reading. Relia
 
 ```bash
 curl http://minicar.local/api/distance     # {"distance_mm": 532}
+```
+
+### IR remote
+
+The IR receiver strips the 38 kHz carrier; the ESP32's RMT peripheral records the burst and gap
+lengths, and `nec_rx` decodes NEC frames (leader + address, ~address, command, ~command, LSB
+first). Bits are judged by their period (burst + gap), because the receiver reports the end of each
+burst ~190 µs late. While a key is held, the remote sends a repeat code every ~108 ms; even a short
+tap usually sends 1–2. `/api/ir` reports the last press: `repeats` counts the repeat codes since it
+(roughly how long the key was held), and `age_ms` is the time since the last signal.
+
+The kit's 21-key remote uses address 0x00. Commands, verified on the car (the vendor tutorial lists
+the same keys with bits read in reverse order, e.g. `FF02FD` for `+`):
+
+| Key | Command | Key | Command | Key | Command |
+|---|---|---|---|---|---|
+| Power | 0x45 | MENU | 0x47 | | |
+| TEST | 0x44 | + | 0x40 | ↶ (back) | 0x43 |
+| \|◀◀ (prev) | 0x07 | ▶ (play) | 0x15 | ▶▶\| (next) | 0x09 |
+| 0 | 0x16 | – | 0x19 | C | 0x0D |
+| 1 | 0x0C | 2 | 0x18 | 3 | 0x5E |
+| 4 | 0x08 | 5 | 0x1C | 6 | 0x5A |
+| 7 | 0x42 | 8 | 0x52 | 9 | 0x4A |
+
+```bash
+curl http://minicar.local/api/ir
+# {"last": {"address": 0, "command": 64, "key": "plus", "repeats": 2, "age_ms": 830}, "presses": 12}
 ```
 
 ## References

@@ -3,6 +3,7 @@ import type {
   BuzzerState,
   I2cScan,
   Distance,
+  IrState,
   LedMatrix,
   LineSensor,
   MotorCommand,
@@ -68,4 +69,5 @@ export const api = {
   playBuzzer: (notes: BuzzerNote[]) => postJson<BuzzerState>('/api/buzzer', { notes }),
   stopBuzzer: () => postJson<BuzzerState>('/api/buzzer/stop'),
   getDistance: () => requestJson<Distance>('/api/distance'),
+  getIr: () => requestJson<IrState>('/api/ir'),
 }
