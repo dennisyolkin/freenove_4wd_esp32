@@ -104,6 +104,12 @@ export interface IrState {
   presses: number
 }
 
+/** GET /api/light: balance -100..100, negative = brighter on the left, positive = right. */
+export interface LightSensor {
+  voltage_mv: number
+  balance: number
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =

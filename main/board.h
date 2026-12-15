@@ -36,6 +36,13 @@
 #define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
 
 /*
+ * ---- Photoresistors ("search light") ----
+ * Two photoresistors in series between 3.3 V and GND (right one on top), midpoint on ADC1.
+ */
+#define BOARD_LIGHT_GPIO                33
+#define BOARD_LIGHT_SUPPLY_MV           3300
+
+/*
  * ---- Ultrasonic sensor (HC-SR04) at the front ----
  * Both are strapping pins: GPIO12 must not be high at reset (it would select 1.8 V flash);
  * Trig is an input on the sensor, so only our code drives it, and only after boot.

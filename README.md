@@ -29,11 +29,14 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Buzzer (`/api/buzzer`)
   - [x] Battery voltage (in `/api/status`)
   - [x] Ultrasonic distance (`/api/distance`)
-- [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
-- [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
+  - [x] Photoresistors (`/api/light`)
+  - [ ] WS2812 RGB LEDs (shares GPIO32 with the battery reading)
+  - [ ] Camera
 - [ ] **IR remote** — drive the car with the included IR remote control
   - [x] Receive and decode keys (`/api/ir`)
   - [ ] Key actions: driving, servos, horn
+- [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
+- [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
 ## Hardware
@@ -62,7 +65,7 @@ Source: Freenove tutorial (pin table, schematic notes) and the vendor Arduino sk
 | 13 | I²C SDA | Shared bus, see I²C devices below |
 | 14 | I²C SCL | |
 | 32 | Battery voltage (ADC1) / WS2812 data | **Time-shared**: battery is read through a ~1:4 divider (8.4 V → ~2.1 V) on the same line that drives the LEDs |
-| 33 | Photoresistor ("search light", ADC1) | |
+| 33 | Photoresistors ("search light", ADC1) | Two photoresistors as a divider: below half of 3.3 V = brighter on the left |
 | 12 | Ultrasonic Trig (output) | Strapping pin (flash voltage) — must be low at reset |
 | 15 | Ultrasonic Echo (input) | Strapping pin (boot log output) |
 | 2 | Buzzer + blue on-board LED | Strapping pin; the LED (via 1 kΩ to GND) lights while the buzzer sounds |
@@ -137,7 +140,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── line_sensor.c/.h  # 3-channel line-tracking sensor (via PCF8574)
 │   │   ├── led_matrix.c/.h   # 16x8 LED matrix: framebuffer, orientation, brightness
 │   │   ├── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
-│   │   ├── battery.c/.h      # Battery voltage via ADC1 + factory calibration
+│   │   ├── adc1.c/.h         # Shared ADC1 unit + factory calibration
+│   │   ├── battery.c/.h      # Battery voltage (ADC1)
 │   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
 │   │   └── ir_remote.c/.h    # Kit remote: key table, last key received
 │   └── api/              # One file per REST resource
@@ -149,7 +153,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_matrix.c/.h   # GET/POST /api/matrix
 │       ├── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
 │       ├── api_distance.c/.h # GET /api/distance
-│       └── api_ir.c/.h       # GET /api/ir
+│       ├── api_ir.c/.h       # GET /api/ir
+│       └── api_light.c/.h    # GET /api/light
 ├── components/
 │   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
@@ -268,6 +273,7 @@ The car is expected at `http://minicar.local`; use another address with
 | `POST` | `/api/buzzer/stop` | Stop the buzzer immediately |
 | `GET` | `/api/distance` | Ultrasonic distance in mm, or `null` when nothing is in range |
 | `GET` | `/api/ir` | Last key received from the IR remote, and the number of presses |
+| `GET` | `/api/light` | Which side of the car gets more light (photoresistors) |
 
 ```bash
 curl http://minicar.local/api/status
@@ -375,6 +381,18 @@ median of 3 pings (about 180 ms), which ignores an occasional bad reading. Relia
 
 ```bash
 curl http://minicar.local/api/distance     # {"distance_mm": 532}
+```
+
+### Light sensor
+
+The two photoresistors on the head form a voltage divider into GPIO33. The output depends only on
+the ratio of their resistances, so it shows which side is brighter, not how bright the room is.
+`balance` is −100…100: 0 = even, negative = brighter on the left, positive = brighter on the right
+(seen from behind the car). The two photoresistors aren't identical: in even light this car reads
+about −11, and a phone torch from one side gives about ±40.
+
+```bash
+curl http://minicar.local/api/light        # {"voltage_mv": 1460, "balance": -11}
 ```
 
 ### IR remote

@@ -16,11 +16,13 @@
 #include "pca9685.h"
 
 #include "board.h"
+#include "hardware/adc1.h"
 #include "hardware/battery.h"
 #include "hardware/buzzer.h"
 #include "hardware/i2c_bus.h"
 #include "hardware/ir_remote.h"
 #include "hardware/led_matrix.h"
+#include "hardware/light_sensor.h"
 #include "hardware/line_sensor.h"
 #include "hardware/motors.h"
 #include "hardware/servos.h"
@@ -73,8 +75,14 @@ static void start_hardware(void)
     if (buzzer_init() != ESP_OK) {
         ESP_LOGE(TAG, "Buzzer unavailable");
     }
+    if (adc1_init() != ESP_OK) {
+        ESP_LOGE(TAG, "ADC1 unavailable");
+    }
     if (battery_init() != ESP_OK) {
         ESP_LOGE(TAG, "Battery monitor unavailable");
+    }
+    if (light_sensor_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Light sensor unavailable");
     }
     if (ultrasonic_init() != ESP_OK) {
         ESP_LOGE(TAG, "Ultrasonic sensor unavailable");

@@ -15,7 +15,7 @@ typedef struct {
     int percent;        /* rough state of charge 0..100 from a Li-ion voltage table; 0 if not present */
 } battery_reading_t;
 
-/** Set up the ADC channel and its calibration. */
+/** Set up the ADC channel (adc1_init() must have been called). */
 esp_err_t battery_init(void);
 
 /** False if battery_init() was not called or failed. */

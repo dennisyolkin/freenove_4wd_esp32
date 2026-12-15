@@ -5,6 +5,7 @@ import type {
   Distance,
   IrState,
   LedMatrix,
+  LightSensor,
   LineSensor,
   MotorCommand,
   MotorsState,
@@ -70,4 +71,5 @@ export const api = {
   stopBuzzer: () => postJson<BuzzerState>('/api/buzzer/stop'),
   getDistance: () => requestJson<Distance>('/api/distance'),
   getIr: () => requestJson<IrState>('/api/ir'),
+  getLight: () => requestJson<LightSensor>('/api/light'),
 }
