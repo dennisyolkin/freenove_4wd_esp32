@@ -22,6 +22,7 @@
 #include "hardware/i2c_bus.h"
 #include "hardware/ir_remote.h"
 #include "hardware/led_matrix.h"
+#include "hardware/leds.h"
 #include "hardware/light_sensor.h"
 #include "hardware/line_sensor.h"
 #include "hardware/motors.h"
@@ -83,6 +84,9 @@ static void start_hardware(void)
     }
     if (light_sensor_init() != ESP_OK) {
         ESP_LOGE(TAG, "Light sensor unavailable");
+    }
+    if (leds_init() != ESP_OK) { /* after battery_init(): they share GPIO32 */
+        ESP_LOGE(TAG, "LEDs unavailable");
     }
     if (ultrasonic_init() != ESP_OK) {
         ESP_LOGE(TAG, "Ultrasonic sensor unavailable");

@@ -5,6 +5,7 @@
 
 #include "board.h"
 #include "hardware/adc1.h"
+#include "hardware/leds.h"
 
 static const char *TAG = "battery";
 
@@ -70,8 +71,12 @@ esp_err_t battery_read(battery_reading_t *out)
 {
     ESP_RETURN_ON_FALSE(battery_ready(), ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
+    /* GPIO32 also drives the LEDs: borrow it so the divider, not the LED driver, sets the voltage. */
     int pin_mv;
-    ESP_RETURN_ON_ERROR(adc1_read_mv(s_channel, SAMPLES, &pin_mv), TAG, "read");
+    leds_borrow_pin();
+    esp_err_t err = adc1_read_mv(s_channel, SAMPLES, &pin_mv);
+    leds_return_pin();
+    ESP_RETURN_ON_ERROR(err, TAG, "read");
 
     out->voltage_mv = pin_mv * BOARD_BATTERY_DIVIDER_X1000 / 1000;
     out->present = out->voltage_mv >= BOARD_BATTERY_PRESENT_MIN_MV;

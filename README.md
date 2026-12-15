@@ -30,7 +30,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Battery voltage (in `/api/status`)
   - [x] Ultrasonic distance (`/api/distance`)
   - [x] Photoresistors (`/api/light`)
-  - [ ] WS2812 RGB LEDs (shares GPIO32 with the battery reading)
+  - [x] WS2812 RGB LEDs (`/api/leds`, shares GPIO32 with the battery reading)
   - [ ] Camera
 - [ ] **IR remote** — drive the car with the included IR remote control
   - [x] Receive and decode keys (`/api/ir`)
@@ -143,7 +143,9 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── adc1.c/.h         # Shared ADC1 unit + factory calibration
 │   │   ├── battery.c/.h      # Battery voltage (ADC1)
 │   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
-│   │   └── ir_remote.c/.h    # Kit remote: key table, last key received
+│   │   ├── ir_remote.c/.h    # Kit remote: key table, last key received
+│   │   ├── light_sensor.c/.h # Photoresistors: which side is brighter
+│   │   └── leds.c/.h         # 12 RGB LEDs: colours, brightness, lends GPIO32 to the battery ADC
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_i2c.c/.h      # GET /api/i2c
@@ -154,12 +156,14 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_buzzer.c/.h   # POST /api/buzzer, /api/buzzer/stop
 │       ├── api_distance.c/.h # GET /api/distance
 │       ├── api_ir.c/.h       # GET /api/ir
-│       └── api_light.c/.h    # GET /api/light
+│       ├── api_light.c/.h    # GET /api/light
+│       └── api_leds.c/.h     # GET/POST /api/leds, POST /api/leds/off
 ├── components/
 │   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
 │   ├── nec_rx/           # Reusable NEC IR receiver (RMT)
 │   ├── pca9685/          # Reusable PCA9685 16-channel PWM driver
+│   ├── ws2812/           # Reusable WS2812 RGB LED driver (RMT transmit)
 │   └── pcf8574/          # Reusable PCF8574 8-bit I/O expander driver
 ├── web/                  # Web UI (Vite + Preact + TypeScript)
 │   ├── index.html        # Page shell
@@ -274,6 +278,9 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/api/distance` | Ultrasonic distance in mm, or `null` when nothing is in range |
 | `GET` | `/api/ir` | Last key received from the IR remote, and the number of presses |
 | `GET` | `/api/light` | Which side of the car gets more light (photoresistors) |
+| `GET` | `/api/leds` | Colours of the 12 RGB LEDs and the brightness |
+| `POST` | `/api/leds` | Set all LEDs (`color`), each LED (`leds`) and/or `brightness` |
+| `POST` | `/api/leds/off` | Switch all LEDs off |
 
 ```bash
 curl http://minicar.local/api/status
@@ -393,6 +400,29 @@ about −11, and a phone torch from one side gives about ±40.
 
 ```bash
 curl http://minicar.local/api/light        # {"voltage_mv": 1460, "balance": -11}
+```
+
+### RGB LEDs
+
+12 WS2812 LEDs, chained on GPIO32 and driven by the RMT peripheral (bits are 0.4/0.8 µs pulses;
+the whole 12-LED frame fits in RMT memory, so it's sent without interrupt refills). Order along
+the chain, seen from behind the car:
+
+```text
+            front
+  [1 2 3]           [4 5 6]
+  [12 11 10]        [9 8 7]
+            rear
+```
+
+Colours are 0–255 per channel, scaled by `brightness` (default 32, max 128: each LED draws up to
+60 mA at full white). GPIO32 also carries the battery divider: for each battery reading the LED
+driver releases the pin, the ADC reads it, and the driver takes it back and re-sends the colours.
+
+```bash
+curl -X POST http://minicar.local/api/leds -d '{"color": [255, 80, 0], "brightness": 64}'
+curl -X POST http://minicar.local/api/leds -d '{"leds": [[255,0,0], [0,0,0], ... 12 entries]}'
+curl -X POST http://minicar.local/api/leds/off
 ```
 
 ### IR remote

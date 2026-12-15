@@ -36,6 +36,16 @@
 #define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
 
 /*
+ * ---- WS2812 RGB LEDs ----
+ * Same pin as the battery divider: the LED driver lends it to the ADC for each battery reading.
+ * Full white draws ~60 mA per LED, hence the brightness cap (0..255 scale).
+ */
+#define BOARD_LEDS_GPIO                 BOARD_BATTERY_GPIO
+#define BOARD_LEDS_COUNT                12
+#define BOARD_LEDS_BRIGHTNESS           32      /* default, ~12 % */
+#define BOARD_LEDS_BRIGHTNESS_MAX       128
+
+/*
  * ---- Photoresistors ("search light") ----
  * Two photoresistors in series between 3.3 V and GND (right one on top), midpoint on ADC1.
  */

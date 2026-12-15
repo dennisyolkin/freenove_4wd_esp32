@@ -110,6 +110,22 @@ export interface LightSensor {
   balance: number
 }
 
+/** [red, green, blue], each 0..255 */
+export type Rgb = [number, number, number]
+
+/** GET /api/leds: 12 LEDs in chain order; colours before brightness scaling. */
+export interface Leds {
+  brightness: number
+  leds: Rgb[]
+}
+
+/** POST /api/leds: color or leds (not both), and/or brightness 0..128. */
+export interface LedsCommand {
+  color?: Rgb
+  leds?: Rgb[]
+  brightness?: number
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =

@@ -5,6 +5,8 @@ import type {
   Distance,
   IrState,
   LedMatrix,
+  Leds,
+  LedsCommand,
   LightSensor,
   LineSensor,
   MotorCommand,
@@ -72,4 +74,7 @@ export const api = {
   getDistance: () => requestJson<Distance>('/api/distance'),
   getIr: () => requestJson<IrState>('/api/ir'),
   getLight: () => requestJson<LightSensor>('/api/light'),
+  getLeds: () => requestJson<Leds>('/api/leds'),
+  setLeds: (command: LedsCommand) => postJson<Leds>('/api/leds', command),
+  ledsOff: () => postJson<Leds>('/api/leds/off'),
 }
