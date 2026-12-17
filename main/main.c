@@ -19,6 +19,7 @@
 #include "hardware/adc1.h"
 #include "hardware/battery.h"
 #include "hardware/buzzer.h"
+#include "hardware/camera.h"
 #include "hardware/i2c_bus.h"
 #include "hardware/ir_remote.h"
 #include "hardware/led_matrix.h"
@@ -93,6 +94,9 @@ static void start_hardware(void)
     }
     if (ir_remote_init() != ESP_OK) {
         ESP_LOGE(TAG, "IR receiver unavailable");
+    }
+    if (camera_init() != ESP_OK) { /* SCCB on I2C port 1, independent of the main bus */
+        ESP_LOGE(TAG, "Camera unavailable");
     }
 
     if (i2c_bus_init() != ESP_OK) {

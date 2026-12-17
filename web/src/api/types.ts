@@ -126,6 +126,19 @@ export interface LedsCommand {
   brightness?: number
 }
 
+/** GET /api/camera. The frame itself is GET /api/camera.jpg (image/jpeg). */
+export interface CameraInfo {
+  sensor: string
+  /** false while stopped to save power; a snapshot starts it (~1.1 s), 30 s idle stops it */
+  running: boolean
+  width: number
+  height: number
+  /** 0..63, lower = better quality and bigger frames */
+  jpeg_quality: number
+  vflip: boolean
+  hmirror: boolean
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =

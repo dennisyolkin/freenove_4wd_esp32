@@ -6,3 +6,5 @@ dependencies:
   espressif/mdns: "^1.14.0"
   # JSON building/parsing for the HTTP API (no longer bundled with ESP-IDF since v6)
   espressif/cjson: "^1.7.19"
+  # Camera driver (OV2640 & co.): sensor setup over SCCB, frame capture via I2S + DMA
+  espressif/esp32-camera: "^2.2.0"

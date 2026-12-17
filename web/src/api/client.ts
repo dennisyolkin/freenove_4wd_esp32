@@ -1,6 +1,7 @@
 import type {
   BuzzerNote,
   BuzzerState,
+  CameraInfo,
   I2cScan,
   Distance,
   IrState,
@@ -77,4 +78,7 @@ export const api = {
   getLeds: () => requestJson<Leds>('/api/leds'),
   setLeds: (command: LedsCommand) => postJson<Leds>('/api/leds', command),
   ledsOff: () => postJson<Leds>('/api/leds/off'),
+  getCamera: () => requestJson<CameraInfo>('/api/camera'),
+  /** URL for an <img>; the query string defeats browser caching so each load is a new frame. */
+  cameraSnapshotUrl: () => `/api/camera.jpg?t=${Date.now()}`,
 }

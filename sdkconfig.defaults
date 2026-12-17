@@ -14,3 +14,11 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 # fails to confirm itself as healthy. Bootloader can't be updated over the air,
 # so this is enabled up front.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# PSRAM (the WROVER module's 8 MB SPI RAM, 4 MB mapped): camera frame buffers live there.
+# SPIRAM_USE_MALLOC lets large malloc() calls land in PSRAM automatically.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_MALLOC=y
+
+# Camera control bus (SCCB) on the second I2C controller; port 0 is the main I2C bus.
+CONFIG_SCCB_HARDWARE_I2C_PORT1=y

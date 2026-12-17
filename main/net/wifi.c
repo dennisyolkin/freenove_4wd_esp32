@@ -13,6 +13,8 @@
 #include "lwip/netif.h"
 #include "sdkconfig.h"
 
+#include "board.h"
+
 static const char *TAG = "wifi";
 
 /*
@@ -155,6 +157,8 @@ esp_err_t wifi_start(void)
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "set mode");
     ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &wifi_config), TAG, "set config");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "esp_wifi_start"); /* triggers WIFI_EVENT_STA_START */
+    /* Must follow esp_wifi_start(). The API counts in 0.25 dBm steps. See BOARD_WIFI_MAX_TX_POWER_DBM. */
+    ESP_RETURN_ON_ERROR(esp_wifi_set_max_tx_power(BOARD_WIFI_MAX_TX_POWER_DBM * 4), TAG, "set tx power");
 
     return ESP_OK;
 }

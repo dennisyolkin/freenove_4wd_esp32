@@ -5,6 +5,7 @@
 #include "esp_log.h"
 
 #include "api/api_buzzer.h"
+#include "api/api_camera.h"
 #include "api/api_distance.h"
 #include "api/api_ir.h"
 #include "api/api_leds.h"
@@ -38,6 +39,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(api_ir_register(server), TAG, "register /api/ir");
     ESP_RETURN_ON_ERROR(api_light_register(server), TAG, "register /api/light");
     ESP_RETURN_ON_ERROR(api_leds_register(server), TAG, "register /api/leds");
+    ESP_RETURN_ON_ERROR(api_camera_register(server), TAG, "register /api/camera");
     return ESP_OK;
 }
 
