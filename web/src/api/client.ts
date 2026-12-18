@@ -81,4 +81,6 @@ export const api = {
   getCamera: () => requestJson<CameraInfo>('/api/camera'),
   /** URL for an <img>; the query string defeats browser caching so each load is a new frame. */
   cameraSnapshotUrl: () => `/api/camera.jpg?t=${Date.now()}`,
+  /** MJPEG stream for an <img>; opening it ends any other viewer's stream */
+  cameraStreamUrl: () => `/api/camera/stream?t=${Date.now()}`,
 }

@@ -10,7 +10,7 @@ December 2026, while adding the OV2640 camera (`/api/camera.jpg`).
 | **Cause 1** | **Full Wi-Fi transmit power.** At the ESP32's default (~20 dBm), any sustained transfer collapses after ~30 s, *with or without the camera*. Lower TX power → proportionally better. |
 | **Cause 2** | **Camera clock (XCLK) ≥ 10 MHz** breaks Wi-Fi even with the TX power capped. |
 | **Fix** | TX power capped at **8 dBm** (`BOARD_WIFI_MAX_TX_POWER_DBM`), XCLK at **8 MHz** (~10 fps at VGA). |
-| **Result** | 5-minute snapshot soak: ~135 KB/s, 0 % ping loss, no failed requests. The coloured lines are gone too. |
+| **Result** | 5-minute snapshot soak: ~135 KB/s, 0 % ping loss, no failed requests. The coloured lines became rarer but still appear in darker scenes (see Image lines). |
 | **Open** | The physical mechanism (most likely supply noise or RF coupling on the board) is not proven; it would need an oscilloscope or spectrum analyser. |
 
 ## Setup
@@ -112,6 +112,12 @@ snapshots at both 20 MHz and 8 MHz with full TX power. With TX at 8 dBm, four sn
 under load showed none. The lighting differed between the two sets (evening), so this
 comparison isn't perfectly controlled, but it points to the transmitter as the source of the
 lines as well.
+
+**Update (streaming step):** the lines are not gone. In a darker evening scene, with TX at 8 dBm,
+snapshots and stream frames again showed a few thin yellow/blue rows that move from frame to
+frame (the earlier clean set was brighter). So low TX power reduces them, or the brighter scene
+hid them; whether the transmitter is the source is still open. A controlled test would compare
+TX power levels in the same, fixed lighting.
 
 ## Interpretation
 

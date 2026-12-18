@@ -129,8 +129,10 @@ export interface LedsCommand {
 /** GET /api/camera. The frame itself is GET /api/camera.jpg (image/jpeg). */
 export interface CameraInfo {
   sensor: string
-  /** false while stopped to save power; a snapshot starts it (~1.1 s), 30 s idle stops it */
+  /** false while stopped to save power; a snapshot or stream starts it (~1.1 s), 30 s idle stops it */
   running: boolean
+  /** true while a client receives /api/camera/stream (one at a time) */
+  streaming: boolean
   width: number
   height: number
   /** 0..63, lower = better quality and bigger frames */

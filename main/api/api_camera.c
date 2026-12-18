@@ -3,6 +3,7 @@
 #include "cJSON.h"
 #include "esp_check.h"
 
+#include "api/api_camera_stream.h"
 #include "hardware/camera.h"
 #include "http/http_util.h"
 
@@ -23,6 +24,7 @@ static esp_err_t handle_info(httpd_req_t *req)
     }
     cJSON_AddStringToObject(root, "sensor", info.sensor);
     cJSON_AddBoolToObject(root, "running", info.running);
+    cJSON_AddBoolToObject(root, "streaming", api_camera_stream_active());
     cJSON_AddNumberToObject(root, "width", info.width);
     cJSON_AddNumberToObject(root, "height", info.height);
     cJSON_AddNumberToObject(root, "jpeg_quality", info.jpeg_quality);
@@ -61,5 +63,6 @@ esp_err_t api_camera_register(httpd_handle_t server)
         .uri = "/api/camera.jpg", .method = HTTP_GET, .handler = handle_snapshot
     };
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &info), TAG, "register /api/camera");
-    return httpd_register_uri_handler(server, &snapshot);
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &snapshot), TAG, "register /api/camera.jpg");
+    return api_camera_stream_register(server);
 }

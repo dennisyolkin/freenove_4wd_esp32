@@ -33,6 +33,7 @@ idf_component_register(SRCS "main.c"
                             "api/api_light.c"
                             "api/api_leds.c"
                             "api/api_camera.c"
+                            "api/api_camera_stream.c"
                        # Includes are written from main/: #include "hardware/motors.h"
                        INCLUDE_DIRS "."
                        # ESP-IDF components used by this one

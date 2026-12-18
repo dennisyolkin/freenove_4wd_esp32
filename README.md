@@ -32,7 +32,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Photoresistors (`/api/light`)
   - [x] WS2812 RGB LEDs (`/api/leds`, shares GPIO32 with the battery reading)
   - [x] Camera snapshots (`/api/camera.jpg`)
-  - [ ] Camera live stream
+  - [x] Camera live stream (`/api/camera/stream`, MJPEG)
 - [ ] **IR remote** — drive the car with the included IR remote control
   - [x] Receive and decode keys (`/api/ir`)
   - [ ] Key actions: driving, servos, horn
@@ -47,11 +47,11 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 | ESP32-WROVER board | Main controller (Wi-Fi, Bluetooth, PSRAM, camera connector) |
 | 4 × DC motors | Driven via PCA9685 PWM controller (I²C) + motor driver |
 | 2 × servos | Pan/tilt for the ultrasonic sensor / camera, also on the PCA9685 |
-| Ultrasonic sensor (HC-SR04) | Distance measurement |
+| Ultrasonic sensor (HC-SR04) | Distance measurement; mounted on the servo head (usually) |
 | Line-tracking module | 3 IR reflective sensors, read via PCF8574 I/O expander (I²C) |
 | Photoresistors | Light following |
 | WS2812 RGB LEDs | Addressable LEDs |
-| LED matrix | I²C (VK16K33) "emotion" display |
+| LED matrix | I²C (VK16K33) "emotion" display; mounted on the servo head instead of the ultrasonic sensor, so **usually disconnected** (see [LED matrix](#led-matrix)) |
 | Buzzer | Simple tone output |
 | IR receiver | For the included IR remote |
 | Battery voltage sense | ADC input |
@@ -162,7 +162,8 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_ir.c/.h       # GET /api/ir
 │       ├── api_light.c/.h    # GET /api/light
 │       ├── api_leds.c/.h     # GET/POST /api/leds, POST /api/leds/off
-│       └── api_camera.c/.h   # GET /api/camera, /api/camera.jpg
+│       ├── api_camera.c/.h   # GET /api/camera, /api/camera.jpg
+│       └── api_camera_stream.c/.h  # GET /api/camera/stream (MJPEG, own task)
 ├── components/
 │   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
 │   ├── ht16k33/          # Reusable HT16K33 (VK16K33) LED matrix driver
@@ -288,8 +289,9 @@ The car is expected at `http://minicar.local`; use another address with
 | `GET` | `/api/leds` | Colours of the 12 RGB LEDs and the brightness |
 | `POST` | `/api/leds` | Set all LEDs (`color`), each LED (`leds`) and/or `brightness` |
 | `POST` | `/api/leds/off` | Switch all LEDs off |
-| `GET` | `/api/camera` | Camera sensor, whether it is running, resolution, JPEG quality, orientation |
+| `GET` | `/api/camera` | Camera sensor, whether it is running / streaming, resolution, JPEG quality, orientation |
 | `GET` | `/api/camera.jpg` | One fresh 640×480 JPEG frame (starts the camera if it is stopped) |
+| `GET` | `/api/camera/stream` | Live MJPEG stream, one viewer at a time (a new one takes over) |
 
 ```bash
 curl http://minicar.local/api/status
@@ -354,6 +356,14 @@ curl http://minicar.local/api/line
 ```
 
 ### LED matrix
+
+> [!NOTE]
+> **Usually not connected.** By the kit's design (see the tutorial), the servo head carries
+> either the ultrasonic sensor or the LED matrix, not both. This is only a mounting limit: the
+> controller could drive both at once. On this car the head holds the ultrasonic sensor, which
+> matters more, so the matrix is normally unplugged (it may get its own mount later). The boot
+> log then reports it as missing and `LED matrix unavailable`, and `/api/matrix` answers 503.
+> That is expected, and the rest of the car works normally.
 
 Two 8×8 matrices side by side (16×8 LEDs). A picture is 8 rows, top to bottom, of 16 characters:
 `.` = off, `#` = on, as seen from in front of the car. Brightness is `0..15` (default 4); `0` is
@@ -441,17 +451,32 @@ ESP32's I2S peripheral (in camera mode) copies it by DMA and the driver stores i
 frame buffers in PSRAM. While running, capture is continuous, so a snapshot is always the latest
 frame.
 
-The camera **only runs while it is used**: a snapshot starts it, and it stops itself after 30 s
-without snapshots. Stopped, it costs no power for the sensor and clock, no CPU (the driver's
+The camera **only runs while it is used**: a snapshot or stream starts it, and it stops itself
+after 30 s without frames being taken. Stopped, it costs no power for the sensor and clock, no CPU (the driver's
 task is gone) and no memory (2 × 60 KB of PSRAM, ~85 KB of internal RAM for DMA). Because of
 that, the first snapshot after a pause takes ~1.1 s: ~0.2 s to start the driver, then 4 frames
 are discarded while auto-exposure settles (the first two come out nearly black). Snapshots
 after that take ~0.1 s.
 
 ```bash
-curl http://minicar.local/api/camera     # {"sensor": "OV2640", "running": false, "width": 640, ...}
+curl http://minicar.local/api/camera     # {"sensor": "OV2640", "running": false, "streaming": false, ...}
 curl -o frame.jpg http://minicar.local/api/camera.jpg
 ```
+
+**Live stream.** `http://minicar.local/api/camera/stream` plays in a browser tab or an
+`<img src="/api/camera/stream">`. It is MJPEG: one HTTP response that never ends
+(`Content-Type: multipart/x-mixed-replace`), made of complete JPEGs separated by a boundary
+line; the browser replaces the picture with each one. It runs at **~9 fps** at 640×480
+(10–20 KB per frame, ~130–200 KB/s, depending on the scene).
+
+The web server has a single task, and a handler that streams forever would block every other
+request. So the stream handler takes an *async copy* of the request
+(`httpd_req_async_handler_begin`, which keeps the socket open after the handler returns) and
+passes it to a dedicated `cam_stream` task through a queue; the server task is free again at
+once. That task sends frames until the client disconnects (the next send fails) or a new viewer
+arrives: there is one stream at a time, and the newest viewer takes over, so a page reload never
+gets stuck behind its own dead connection. While streaming, motor and sensor requests answer in
+~50 ms; snapshots still work, but share the camera with the stream.
 
 > [!IMPORTANT]
 > **Wi-Fi and the camera need two limits on this board.** At the ESP32's default transmit
@@ -459,8 +484,8 @@ curl -o frame.jpg http://minicar.local/api/camera.jpg
 > even with the camera off. Separately, a camera clock (XCLK) of 10 MHz or more breaks Wi-Fi
 > on its own. The firmware therefore caps the transmit power at **8 dBm**
 > (`BOARD_WIFI_MAX_TX_POWER_DBM`) and runs XCLK at **8 MHz** (~10 fps at 640×480); with both,
-> a 5-minute snapshot soak runs at ~135 KB/s with 0 % loss, and the coloured lines that
-> appeared in frames are gone. Full test log: [docs/wifi-camera-investigation.md](docs/wifi-camera-investigation.md).
+> a 5-minute snapshot soak runs at ~135 KB/s with 0 % loss. The thin coloured lines that
+> appeared in frames are much rarer, but still show up in darker scenes (cause not proven). Full test log: [docs/wifi-camera-investigation.md](docs/wifi-camera-investigation.md).
 >
 > The sensor's power-down and reset lines aren't wired, so an ESP32 reset doesn't reset the
 > camera; if it stops answering (`probe device timeout`), power-cycle the car (USB unplugged,
