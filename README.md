@@ -36,7 +36,11 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [ ] **IR remote** — drive the car with the included IR remote control
   - [x] Receive and decode keys (`/api/ir`)
   - [ ] Key actions: driving, servos, horn
-- [ ] **Diagnostics UI** — controls and readouts for motors, LEDs, servos, buzzer and sensors
+- [ ] **Web UI** — works on desktop and phone browsers
+  - [x] App shell: tabs, status bar (link, Wi-Fi, battery), emergency stop, offline banner
+  - [ ] System tab: firmware and hardware details, I²C scan
+  - [ ] Diagnostics tab: a card per component (sensors, actuators, camera)
+  - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
@@ -178,11 +182,12 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   ├── vite.config.ts    # Dev proxy to the car, single-file build, gzip step
 │   └── src/
 │       ├── main.tsx      # Entry point
-│       ├── app.tsx       # Page layout
+│       ├── app/          # Shell: App.tsx (layout), router.ts (tab in the URL), tabs.ts (tab list)
+│       ├── features/     # One folder per tab: diagnostics/, system/
+│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, icons (each with a CSS module)
 │       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: shared state and data loading
-│       ├── components/   # UI components, each with its own CSS module
-│       ├── styles/       # Global styles and theme variables
+│       ├── state/        # Signals: status, link quality, emergency stop, polling helper
+│       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
 └── CLAUDE.md             # Guidance for the AI pair-programmer
@@ -246,8 +251,29 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~11 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~14 KB and embedded
 into the firmware, where it is served at `/`.
+
+**Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
+under the status bar; on phones they move to a bottom bar within thumb reach (pure CSS, with room
+for the iPhone home indicator). Light or dark follows the system setting. The current tab lives
+in the URL (`#/system`), so reload, the back button and bookmarks keep it.
+
+**Status bar**, always visible:
+
+| Item | Meaning |
+|---|---|
+| Link dot + ms | Measured by the browser from the `/api/status` polls (every 2 s): green = the last polls answered, median round-trip under 400 ms; amber = a failure among the last 10 polls, or slower; red = 2 failures in a row (with a 3 s timeout, ~8 s after the car disappears) |
+| Wi-Fi bars | The car's RSSI: how well the *car hears the router*. The weak direction is the other one (the car transmits at only 8 dBm), which only the link dot shows |
+| Battery | Voltage and estimated percent; amber at 20 % or below, red at 10 % or below; "USB" without a battery. The estimate drops while the motors draw current |
+| Stop | Emergency stop: motors and buzzer off, one tap, no confirmation; **Esc** does the same on a keyboard |
+
+An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
+save makes it sleep between the router's beacons when there is no traffic.
+
+While the car doesn't answer, a banner says so and the last known values are dimmed. All polling
+pauses while the browser tab is hidden (another tab, phone screen off) and resumes at once when
+it is shown again.
 
 For UI work you don't need to reflash: run the dev server on your computer. It reloads on every
 save and forwards `/api/*` requests to the car.
@@ -259,7 +285,8 @@ npm run dev
 ```
 
 The car is expected at `http://minicar.local`; use another address with
-`CAR_URL=http://192.168.1.42 npm run dev`.
+`CAR_URL=http://192.168.1.42 npm run dev`. The dev proxy keeps one connection to the car open
+over IPv4; without that, every request resolved `minicar.local` through mDNS again (~0.5 s each).
 
 | Command | Description |
 |---|---|

@@ -1,0 +1,37 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px; /* comfortable touch target */
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-fill-danger);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  /* Taps fire at once on phones (no double-tap-to-zoom delay). */
+  touch-action: manipulation;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.sending {
+  opacity: 0.8;
+}
+
+.stopped {
+  background: var(--color-fill-ok);
+}
+
+.failed {
+  background: var(--color-fill-warn);
+}

@@ -1,16 +1,15 @@
-import type { Status } from '../api/types'
-import { connection, lastUpdated, status } from '../state/status'
-import { formatBytes, formatDuration, signalQuality } from '../utils/format'
+import type { Status } from '../../api/types'
+import { Card } from '../../components/Card'
+import { lastUpdated, status } from '../../state/status'
+import { formatBytes, formatDuration, signalQuality } from '../../utils/format'
 import styles from './StatusPanel.module.css'
 
 /** System health of the car: uptime, memory, Wi-Fi, firmware. */
 export function StatusPanel() {
   const current = status.value
-  const stale = connection.value === 'offline'
 
   return (
-    <section class={`${styles.panel} ${stale ? styles.stale : ''}`}>
-      <h2 class={styles.title}>Status</h2>
+    <Card title="Status">
       {current ? (
         <StatusDetails status={current} />
       ) : (
@@ -19,7 +18,7 @@ export function StatusPanel() {
       {lastUpdated.value && (
         <p class={styles.muted}>Updated {lastUpdated.value.toLocaleTimeString()}</p>
       )}
-    </section>
+    </Card>
   )
 }
 

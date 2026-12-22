@@ -1,0 +1,82 @@
+.bar {
+  /* Sticky: stays at the top while the page scrolls. */
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* On iPhones in landscape, keep clear of the notch. */
+  padding: var(--space-2) max(var(--space-4), env(safe-area-inset-right)) var(--space-2)
+    max(var(--space-4), env(safe-area-inset-left));
+  padding-top: max(var(--space-2), env(safe-area-inset-top));
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  font-weight: 600;
+}
+
+.indicators {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+  transition: opacity 0.2s;
+}
+
+.stale {
+  opacity: 0.4;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Link states: the dot takes the color through currentColor. */
+.connecting {
+  color: var(--color-text-muted);
+}
+.good {
+  color: var(--color-ok);
+}
+.weak {
+  color: var(--color-warn);
+}
+.offline {
+  color: var(--color-error);
+}
+
+/* Battery levels */
+.warn {
+  color: var(--color-warn);
+}
+.low {
+  color: var(--color-error);
+}
+
+/* Phones: the title and secondary texts give way to the indicators. */
+@media (max-width: 719px) {
+  .title,
+  .optional {
+    display: none;
+  }
+  .indicators {
+    gap: var(--space-3);
+    margin-left: 0;
+    margin-right: auto;
+  }
+}

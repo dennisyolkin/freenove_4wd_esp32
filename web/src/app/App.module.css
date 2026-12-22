@@ -1,0 +1,17 @@
+.app {
+  min-height: 100dvh;
+}
+
+.content {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+/* Phone layout (keep in sync with TabBar.module.css): the tab bar is fixed at the bottom,
+   so leave room for it and for the iPhone home indicator below it. */
+@media (max-width: 719px) {
+  .content {
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-4));
+  }
+}

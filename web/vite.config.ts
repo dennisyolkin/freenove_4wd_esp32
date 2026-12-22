@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { Agent } from 'node:http'
 import { join } from 'node:path'
 import { gzip } from 'node:zlib'
 import { promisify } from 'node:util'
@@ -41,7 +42,14 @@ export default defineConfig({
   server: {
     // During `npm run dev`, forward API calls to the real car.
     proxy: {
-      '/api': { target: carUrl, changeOrigin: true },
+      '/api': {
+        target: carUrl,
+        changeOrigin: true,
+        // Reuse one connection (keepAlive) over IPv4 (family 4). Otherwise every request resolves
+        // minicar.local again via mDNS and tries its IPv6 link-local address first, which adds
+        // ~0.5 s per request and makes the UI's link indicator meaningless.
+        agent: new Agent({ keepAlive: true, family: 4 }),
+      },
     },
   },
 })
