@@ -15,6 +15,8 @@ export interface I2cDevice {
   address: number // 7-bit address
   chip: string
   role: string
+  /** May be unplugged: its absence is normal, not a fault. */
+  optional: boolean
   found: boolean
 }
 
@@ -141,6 +143,49 @@ export interface CameraInfo {
   hmirror: boolean
 }
 
+/** One kind of memory, in bytes. */
+export interface HeapRegion {
+  total: number
+  free: number
+  /** Lowest `free` since boot */
+  min_free: number
+  /** Biggest single allocation possible now */
+  largest_block: number
+}
+
+/** A flash partition that can hold a firmware image; updates alternate between the two. */
+export interface AppSlot {
+  label: string
+  size_bytes: number
+  running: boolean
+  /** null if the slot is empty */
+  image: { version: string; size_bytes: number } | null
+}
+
+/** GET /api/system: facts that stay the same until a restart or update */
+export interface SystemInfo {
+  chip: {
+    model: string
+    revision: string
+    cores: number
+    cpu_mhz: number
+    mac: string | null
+  }
+  /** 0 if unknown */
+  flash_bytes: number
+  /** 0 if the board has no PSRAM */
+  psram_bytes: number
+  firmware: {
+    version: string
+    /** Differs for every build */
+    build_id: string
+    /** Can lag behind for uncommitted ("-dirty") builds; build_id never does */
+    built: string
+    idf: string
+  }
+  slots: AppSlot[]
+}
+
 /** GET /api/status */
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =
@@ -149,8 +194,9 @@ export type BatteryStatus =
 export interface Status {
   uptime_s: number
   heap: {
-    free: number
-    min_free: number
+    internal: HeapRegion
+    /** null if the board has no PSRAM */
+    psram: HeapRegion | null
   }
   wifi: WifiStatus
   /** null if the battery can't be read */

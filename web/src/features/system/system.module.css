@@ -1,0 +1,44 @@
+/* Shared by the cards of the System tab. */
+.subtitle {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.ok {
+  color: var(--color-ok);
+}
+
+.problem {
+  color: var(--color-error);
+}
+
+.role {
+  display: block; /* on its own line under the chip name */
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* One row per chip: address, name, result. */
+.devices {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.devices li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}

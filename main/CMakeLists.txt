@@ -22,6 +22,7 @@ idf_component_register(SRCS "main.c"
                             "hardware/camera.c"
                             # api/: one file per REST resource
                             "api/api_status.c"
+                            "api/api_system.c"
                             "api/api_i2c.c"
                             "api/api_motors.c"
                             "api/api_servos.c"
@@ -40,6 +41,7 @@ idf_component_register(SRCS "main.c"
                        # (espressif/mdns, espressif/cjson and espressif/esp32-camera come from idf_component.yml)
                        PRIV_REQUIRES esp_wifi esp_netif esp_event nvs_flash lwip
                                      esp_http_server esp_timer esp_app_format app_update
+                                     bootloader_support esp_partition esp_psram spi_flash
                                      esp_driver_i2c esp_driver_ledc esp_adc pca9685 pcf8574 ht16k33 hcsr04 nec_rx ws2812)
 
 # -----------------------------------------------------------------------------

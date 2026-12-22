@@ -13,10 +13,11 @@ export function formatDuration(totalSeconds: number): string {
   return parts.join(' ')
 }
 
-/** 182340 -> "178.1 KB" */
+/** 182340 -> "178.1 KB", 4194304 -> "4.0 MB" */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
-  return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 export type SignalQuality = 'excellent' | 'good' | 'fair' | 'poor'

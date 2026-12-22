@@ -12,6 +12,8 @@ import { createPoller } from './polling'
 
 /** Latest status from the car, or null before the first successful response. */
 export const status = signal<Status | null>(null)
+/** Counts restarts seen while the page is open: the car's uptime went backwards. */
+export const restarts = signal(0)
 export const lastUpdated = signal<Date | null>(null)
 
 const POLL_INTERVAL_MS = 2000
@@ -22,6 +24,7 @@ async function poll(): Promise<void> {
     const next = await api.getStatus()
     // batch(): apply several signal updates as one change, so components re-render once.
     batch(() => {
+      if (status.value && next.uptime_s < status.value.uptime_s) restarts.value++
       status.value = next
       lastUpdated.value = new Date()
       recordPoll(performance.now() - started)

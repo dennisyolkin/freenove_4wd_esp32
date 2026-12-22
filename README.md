@@ -38,7 +38,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [ ] Key actions: driving, servos, horn
 - [ ] **Web UI** — works on desktop and phone browsers
   - [x] App shell: tabs, status bar (link, Wi-Fi, battery), emergency stop, offline banner
-  - [ ] System tab: firmware and hardware details, I²C scan
+  - [x] System tab: firmware, memory, network and hardware details, I²C scan
   - [ ] Diagnostics tab: a card per component (sensors, actuators, camera)
   - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
@@ -156,6 +156,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   └── camera.c/.h       # OV2640 via esp32-camera: JPEG frames, starts on use, stops when idle
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
+│       ├── api_system.c/.h   # GET /api/system
 │       ├── api_i2c.c/.h      # GET /api/i2c
 │       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │       ├── api_servos.c/.h   # GET/POST /api/servos
@@ -251,7 +252,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~14 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~16 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -270,6 +271,20 @@ in the URL (`#/system`), so reload, the back button and bookmarks keep it.
 
 An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
 save makes it sleep between the router's beacons when there is no traffic.
+
+**System tab.** What the car is running and on what hardware:
+
+- *Firmware*: version, build ID, uptime, last reset reason (crashes, hangs and voltage dips in
+  red) and what the two app slots hold. The build ID is the start of the ELF file's SHA-256, so it
+  identifies the exact build; "Built" can lag behind for uncommitted (`-dirty`) builds.
+- *Memory*: internal RAM and PSRAM separately, because Wi-Fi, DMA and task stacks need the small
+  internal RAM. The tick on the bar is the highest use since boot. The board has 8 MB of PSRAM,
+  but the ESP32 can only map 4 MB of it.
+- *Network*, *Hardware*, and *I²C devices*: the bus is scanned when the tab opens and on
+  request, not continuously, since motors and servos share it.
+
+Data that doesn't change comes from `/api/system`, loaded when the tab opens and again after the
+car restarts or comes back online; only `/api/status` is polled.
 
 While the car doesn't answer, a banner says so and the last known values are dimmed. All polling
 pauses while the browser tab is hidden (another tab, phone screen off) and resumes at once when
@@ -300,7 +315,8 @@ over IPv4; without that, every request resolved `minicar.local` through mDNS aga
 |---|---|---|
 | `GET` | `/` | Web UI (embedded, gzipped) |
 | `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, battery, firmware version and partition, last reset reason |
-| `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found`, plus `unexpected` addresses |
+| `GET` | `/api/system` | Facts that only change with a restart or update: chip, flash and PSRAM size, firmware build, app slots |
+| `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found` and `optional`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
 | `GET` | `/api/servos` | Servo names, limits and last commanded angles |
@@ -327,7 +343,10 @@ curl http://minicar.local/api/status
 ```json
 {
   "uptime_s": 1234,
-  "heap": { "free": 182340, "min_free": 170112 },
+  "heap": {
+    "internal": { "total": 311175, "free": 183647, "min_free": 104352, "largest_block": 77824 },
+    "psram": { "total": 4194304, "free": 4189872, "min_free": 4067636, "largest_block": 4128768 }
+  },
   "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
   "battery": { "present": true, "voltage_mv": 8100, "percent": 85 },
   "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0" },
@@ -389,7 +408,7 @@ curl http://minicar.local/api/line
 > either the ultrasonic sensor or the LED matrix, not both. This is only a mounting limit: the
 > controller could drive both at once. On this car the head holds the ultrasonic sensor, which
 > matters more, so the matrix is normally unplugged (it may get its own mount later). The boot
-> log then reports it as missing and `LED matrix unavailable`, and `/api/matrix` answers 503.
+> log then reports it as `not connected (optional)`, and `/api/matrix` answers 503.
 > That is expected, and the rest of the car works normally.
 
 Two 8×8 matrices side by side (16×8 LEDs). A picture is 8 rows, top to bottom, of 16 characters:
@@ -480,7 +499,7 @@ frame.
 
 The camera **only runs while it is used**: a snapshot or stream starts it, and it stops itself
 after 30 s without frames being taken. Stopped, it costs no power for the sensor and clock, no CPU (the driver's
-task is gone) and no memory (2 × 60 KB of PSRAM, ~85 KB of internal RAM for DMA). Because of
+task is gone) and no memory (2 × 60 KB of PSRAM, ~50 KB of internal RAM, mostly for DMA). Because of
 that, the first snapshot after a pause takes ~1.1 s: ~0.2 s to start the driver, then 4 frames
 are discarded while auto-exposure settles (the first two come out nearly black). Snapshots
 after that take ~0.1 s.

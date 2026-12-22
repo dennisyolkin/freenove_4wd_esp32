@@ -15,6 +15,7 @@ import type {
   ServoCommand,
   ServosState,
   Status,
+  SystemInfo,
 } from './types'
 
 /** Give up on a request after this long; the car may be out of range. */
@@ -62,6 +63,7 @@ function postJson<T>(path: string, body?: unknown): Promise<T> {
 /** All calls to the car go through this object. */
 export const api = {
   getStatus: () => requestJson<Status>('/api/status'),
+  getSystem: () => requestJson<SystemInfo>('/api/system'),
   getI2cScan: () => requestJson<I2cScan>('/api/i2c'),
   setMotors: (command: MotorCommand) => postJson<MotorsState>('/api/motors', command),
   stopMotors: () => postJson<MotorsState>('/api/motors/stop'),

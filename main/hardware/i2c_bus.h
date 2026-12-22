@@ -18,6 +18,7 @@ typedef struct {
     uint8_t address;    /* 7-bit address */
     const char *chip;   /* e.g. "PCA9685" */
     const char *role;   /* what it drives on the car */
+    bool optional;      /* may be unplugged: its absence is normal, not a fault */
 } i2c_bus_known_device_t;
 
 /** Maximum number of responding addresses recorded by a scan. */
@@ -40,11 +41,14 @@ size_t i2c_bus_known_devices(const i2c_bus_known_device_t **devices);
 /** Probe every valid 7-bit address (0x08..0x77) and record those that answer (ACK). */
 esp_err_t i2c_bus_scan(i2c_bus_scan_result_t *result);
 
+/** True if a chip answers at `address` right now. */
+bool i2c_bus_probe(uint8_t address);
+
 /** True if `address` is present in a scan result. */
 bool i2c_bus_scan_contains(const i2c_bus_scan_result_t *result, uint8_t address);
 
 /**
  * Scan and log each known chip as found/missing, plus any unexpected addresses.
- * Returns ESP_ERR_NOT_FOUND if a known chip did not answer.
+ * Returns ESP_ERR_NOT_FOUND if a known chip that isn't optional did not answer.
  */
 esp_err_t i2c_bus_check(void);

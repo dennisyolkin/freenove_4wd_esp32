@@ -1,0 +1,47 @@
+.meter + .meter {
+  margin-top: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  height: 8px;
+  margin: var(--space-1) 0;
+  border-radius: 4px;
+  background: var(--color-border);
+  color: var(--color-accent); /* the fill takes it through currentColor */
+}
+
+.warn {
+  color: var(--color-warn);
+}
+
+.critical {
+  color: var(--color-error);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.peak {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--color-text);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

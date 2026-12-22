@@ -18,9 +18,10 @@ static const char *TAG = "i2c_bus";
 #define GLITCH_FILTER_CYCLES 7
 
 static const i2c_bus_known_device_t KNOWN_DEVICES[] = {
-    { BOARD_I2C_ADDR_PCF8574, "PCF8574", "line sensor" },
-    { BOARD_I2C_ADDR_PCA9685, "PCA9685", "motors, servos" },
-    { BOARD_I2C_ADDR_VK16K33, "VK16K33", "LED matrix" },
+    { BOARD_I2C_ADDR_PCF8574, "PCF8574", "line sensor", .optional = false },
+    { BOARD_I2C_ADDR_PCA9685, "PCA9685", "motors, servos", .optional = false },
+    /* The servo head carries either the ultrasonic sensor or the matrix, usually the sensor. */
+    { BOARD_I2C_ADDR_VK16K33, "VK16K33", "LED matrix", .optional = true },
 };
 #define KNOWN_DEVICE_COUNT (sizeof(KNOWN_DEVICES) / sizeof(KNOWN_DEVICES[0]))
 
@@ -90,6 +91,11 @@ esp_err_t i2c_bus_scan(i2c_bus_scan_result_t *result)
     return ESP_OK;
 }
 
+bool i2c_bus_probe(uint8_t address)
+{
+    return s_bus && i2c_master_probe(s_bus, address, PROBE_TIMEOUT_MS) == ESP_OK;
+}
+
 bool i2c_bus_scan_contains(const i2c_bus_scan_result_t *result, uint8_t address)
 {
     for (size_t i = 0; i < result->count; i++) {
@@ -120,6 +126,8 @@ esp_err_t i2c_bus_check(void)
         const i2c_bus_known_device_t *dev = &KNOWN_DEVICES[i];
         if (i2c_bus_scan_contains(&scan, dev->address)) {
             ESP_LOGI(TAG, "0x%02X %s (%s): found", dev->address, dev->chip, dev->role);
+        } else if (dev->optional) {
+            ESP_LOGI(TAG, "0x%02X %s (%s): not connected (optional)", dev->address, dev->chip, dev->role);
         } else {
             ESP_LOGW(TAG, "0x%02X %s (%s): MISSING", dev->address, dev->chip, dev->role);
             all_found = false;
@@ -132,7 +140,7 @@ esp_err_t i2c_bus_check(void)
     }
 
     if (!all_found) {
-        ESP_LOGW(TAG, "Missing chips: check their cable (the LED matrix is a separate module)");
+        ESP_LOGW(TAG, "Missing chips: check their cable");
         return ESP_ERR_NOT_FOUND;
     }
     return ESP_OK;

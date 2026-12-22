@@ -19,6 +19,7 @@ static void add_known_devices(cJSON *root, const i2c_bus_scan_result_t *scan)
         cJSON_AddNumberToObject(dev, "address", known[i].address);
         cJSON_AddStringToObject(dev, "chip", known[i].chip);
         cJSON_AddStringToObject(dev, "role", known[i].role);
+        cJSON_AddBoolToObject(dev, "optional", known[i].optional);
         cJSON_AddBoolToObject(dev, "found", i2c_bus_scan_contains(scan, known[i].address));
         cJSON_AddItemToArray(devices, dev); /* the array takes ownership of `dev` */
     }

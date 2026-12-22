@@ -4,6 +4,7 @@
 
 #include "cJSON.h"
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -35,12 +36,33 @@ static const char *reset_reason_str(esp_reset_reason_t reason)
     }
 }
 
+/* One kind of memory, or null if the board doesn't have it (total 0). */
+static void add_heap_region(cJSON *heap, const char *name, uint32_t caps)
+{
+    size_t total = heap_caps_get_total_size(caps);
+    if (total == 0) {
+        cJSON_AddNullToObject(heap, name);
+        return;
+    }
+    cJSON *region = cJSON_AddObjectToObject(heap, name);
+    cJSON_AddNumberToObject(region, "total", total);
+    cJSON_AddNumberToObject(region, "free", heap_caps_get_free_size(caps));
+    /* Lowest free heap since boot ("low-water mark"); a steadily falling value hints at a leak. */
+    cJSON_AddNumberToObject(region, "min_free", heap_caps_get_minimum_free_size(caps));
+    /* Biggest single allocation possible now; far below `free` means the heap is fragmented. */
+    cJSON_AddNumberToObject(region, "largest_block", heap_caps_get_largest_free_block(caps));
+}
+
+/*
+ * Internal RAM and PSRAM are reported separately: Wi-Fi, DMA buffers and task stacks need the
+ * small internal RAM, so a combined number (mostly PSRAM) would hide that it is running out.
+ * MALLOC_CAP_8BIT leaves out leftover instruction RAM, which malloc() can't use for data.
+ */
 static void add_heap(cJSON *root)
 {
     cJSON *heap = cJSON_AddObjectToObject(root, "heap");
-    cJSON_AddNumberToObject(heap, "free", esp_get_free_heap_size());
-    /* Lowest free heap since boot ("low-water mark"); a steadily falling value hints at a leak. */
-    cJSON_AddNumberToObject(heap, "min_free", esp_get_minimum_free_heap_size());
+    add_heap_region(heap, "internal", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    add_heap_region(heap, "psram", MALLOC_CAP_SPIRAM);
 }
 
 static void add_wifi(cJSON *root)

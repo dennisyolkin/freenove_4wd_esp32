@@ -109,7 +109,8 @@ static void start_hardware(void)
     if (line_sensor_init(i2c_bus_handle()) != ESP_OK) {
         ESP_LOGE(TAG, "Line sensor unavailable");
     }
-    if (led_matrix_init(i2c_bus_handle()) != ESP_OK) {
+    /* The matrix is optional and usually unplugged; only a connected one that fails is an error. */
+    if (i2c_bus_probe(BOARD_I2C_ADDR_VK16K33) && led_matrix_init(i2c_bus_handle()) != ESP_OK) {
         ESP_LOGE(TAG, "LED matrix unavailable");
     }
 }

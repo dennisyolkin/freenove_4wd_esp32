@@ -16,6 +16,7 @@
 #include "api/api_motors.h"
 #include "api/api_servos.h"
 #include "api/api_status.h"
+#include "api/api_system.h"
 #include "http/web_ui.h"
 
 static const char *TAG = "http_server";
@@ -29,6 +30,7 @@ static esp_err_t register_routes(httpd_handle_t server)
 {
     ESP_RETURN_ON_ERROR(web_ui_register(server), TAG, "register /");
     ESP_RETURN_ON_ERROR(api_status_register(server), TAG, "register /api/status");
+    ESP_RETURN_ON_ERROR(api_system_register(server), TAG, "register /api/system");
     ESP_RETURN_ON_ERROR(api_i2c_register(server), TAG, "register /api/i2c");
     ESP_RETURN_ON_ERROR(api_motors_register(server), TAG, "register /api/motors");
     ESP_RETURN_ON_ERROR(api_servos_register(server), TAG, "register /api/servos");
