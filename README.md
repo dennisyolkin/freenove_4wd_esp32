@@ -39,7 +39,10 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [ ] **Web UI** — works on desktop and phone browsers
   - [x] App shell: tabs, status bar (link, Wi-Fi, battery), emergency stop, offline banner
   - [x] System tab: firmware, memory, network and hardware details, I²C scan
-  - [ ] Diagnostics tab: a card per component (sensors, actuators, camera)
+  - [ ] Diagnostics tab: a card per component
+    - [x] Sensors: distance, line, light, IR remote, battery
+    - [ ] Actuators: motors, servos, buzzer, LEDs, LED matrix
+    - [ ] Camera
   - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
@@ -187,7 +190,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── features/     # One folder per tab: diagnostics/, system/
 │       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, icons (each with a CSS module)
 │       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: status, link quality, emergency stop, polling helper
+│       ├── state/        # Signals: status, sensors, link quality, emergency stop, polling helper
 │       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
@@ -252,7 +255,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~16 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~18 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -272,6 +275,16 @@ in the URL (`#/system`), so reload, the back button and bookmarks keep it.
 An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
 save makes it sleep between the router's beacons when there is no traffic.
 
+**Diagnostics tab.** One card per component, to check that it works. So far the sensors, live and
+read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be
+read shows the error in its own card; the others keep updating.
+
+One loop reads the sensors one after another, with a 300 ms pause between rounds, so the cards
+refresh about every 0.7 s. The car's web server handles one request at a time and a distance
+reading takes up to ~180 ms; with a timer per card, requests would queue up in the car and the
+emergency stop would wait behind all of them. This way it waits behind one sensor reading at most.
+The loop runs only while the tab is open. The battery comes from `/api/status`, which is polled anyway.
+
 **System tab.** What the car is running and on what hardware:
 
 - *Firmware*: version, build ID, uptime, last reset reason (crashes, hangs and voltage dips in
@@ -284,7 +297,7 @@ save makes it sleep between the router's beacons when there is no traffic.
   request, not continuously, since motors and servos share it.
 
 Data that doesn't change comes from `/api/system`, loaded when the tab opens and again after the
-car restarts or comes back online; only `/api/status` is polled.
+car restarts or comes back online; this tab polls only `/api/status`.
 
 While the car doesn't answer, a banner says so and the last known values are dimmed. All polling
 pauses while the browser tab is hidden (another tab, phone screen off) and resumes at once when
