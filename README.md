@@ -42,7 +42,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [ ] Diagnostics tab: a card per component
     - [x] Sensors: distance, line, light, IR remote, battery
     - [x] Motors (hold to run) and servos
-    - [ ] Buzzer, RGB LEDs, LED matrix
+    - [x] Buzzer, RGB LEDs, LED matrix
     - [ ] Camera
   - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
@@ -191,7 +191,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── features/     # One folder per tab: diagnostics/, system/
 │       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, HoldButton, Slider, icons (each with a CSS module)
 │       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: status, sensors, motors, servos, link quality, emergency stop, polling helper
+│       ├── state/        # Signals: status, sensors, one file per actuator, link quality, emergency stop, polling helper
 │       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
@@ -256,7 +256,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~20 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~21 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -295,6 +295,11 @@ and a late "run" would undo a stop.
 
 *Servos* follow the slider while it is dragged: only the newest position is sent when the car is
 ready for the next one. The sliders show the angle last sent, since servos don't report theirs.
+
+*RGB LEDs*: pick a colour, then tap LEDs on a map that follows their position on the car. Every
+command carries all 12 colours and the brightness, so skipping outdated ones loses nothing.
+*Buzzer* plays three beeps and a melody; the emergency stop silences it. *LED matrix* normally says
+"Not connected" (the car answers 503) and offers test pictures when it is plugged in at startup.
 
 **System tab.** What the car is running and on what hardware:
 

@@ -1,5 +1,16 @@
 /* Shared by the cards of the Diagnostics tab. */
 
+/* Heading above a group of cards. */
+.group {
+  margin: var(--space-4) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.group:first-child {
+  margin-top: 0;
+}
+
 /* The main reading of a card. */
 .value {
   margin: 0 0 var(--space-2);
@@ -119,4 +130,47 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
   line-height: 1.2;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.swatch {
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.swatch[aria-pressed='true'] {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  font-weight: 600;
+}
+
+/* Two groups of three LEDs with a gap, as on the car. */
+.ledRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.ledGroup {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+}
+
+.led {
+  padding: 0;
 }
