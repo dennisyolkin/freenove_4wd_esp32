@@ -21,7 +21,7 @@
 }
 
 .error {
-  margin: 0;
+  margin: var(--space-2) 0;
   color: var(--color-error);
   overflow-wrap: anywhere;
 }
@@ -89,4 +89,34 @@
   border-color: var(--color-text);
   background: var(--color-text);
   color: var(--color-surface);
+}
+
+.footnote {
+  composes: note;
+  margin-top: var(--space-3);
+}
+
+/* Motors: the wheels as seen from above, left side on the left. */
+.wheels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+/* Name, forward, backward. */
+.motorRow {
+  display: grid;
+  grid-template-columns: 2.75em 1fr 1fr;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-2) 0;
+}
+
+/* The motor's name on the board, under the wheel's position. */
+.motorId {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
 }

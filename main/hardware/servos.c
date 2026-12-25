@@ -1,5 +1,6 @@
 #include "hardware/servos.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "esp_check.h"
@@ -16,11 +17,14 @@ typedef struct {
     uint8_t channel;    /* PCA9685 channel */
     int min_deg;        /* mechanical/safe limits */
     int max_deg;
+    int8_t direction;   /* +1, or -1 for a servo that turns the other way */
 } servo_hw_t;
 
 static const servo_hw_t SERVOS[SERVO_COUNT] = {
-    [SERVO_PAN]  = { "pan",  BOARD_SERVO_PAN_CHANNEL,  BOARD_SERVO_PAN_MIN_DEG,  BOARD_SERVO_PAN_MAX_DEG },
-    [SERVO_TILT] = { "tilt", BOARD_SERVO_TILT_CHANNEL, BOARD_SERVO_TILT_MIN_DEG, BOARD_SERVO_TILT_MAX_DEG },
+    [SERVO_PAN]  = { "pan",  BOARD_SERVO_PAN_CHANNEL,  BOARD_SERVO_PAN_MIN_DEG,  BOARD_SERVO_PAN_MAX_DEG,
+                     BOARD_SERVO_PAN_DIRECTION },
+    [SERVO_TILT] = { "tilt", BOARD_SERVO_TILT_CHANNEL, BOARD_SERVO_TILT_MIN_DEG, BOARD_SERVO_TILT_MAX_DEG,
+                     BOARD_SERVO_TILT_DIRECTION },
 };
 
 static pca9685_handle_t s_pwm;
@@ -36,7 +40,9 @@ static uint32_t angle_to_pulse_us(int angle_deg)
 
 static esp_err_t set_locked(servo_id_t id, int angle_deg)
 {
-    esp_err_t err = pca9685_set_pulse_us(s_pwm, SERVOS[id].channel, angle_to_pulse_us(angle_deg));
+    /* Mirrored around the centre, so 90 deg is the same position in both directions. */
+    int shaft_deg = SERVOS[id].direction < 0 ? 180 - angle_deg : angle_deg;
+    esp_err_t err = pca9685_set_pulse_us(s_pwm, SERVOS[id].channel, angle_to_pulse_us(shaft_deg));
     if (err == ESP_OK) {
         s_angles[id] = angle_deg;
     }

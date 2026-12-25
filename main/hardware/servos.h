@@ -13,8 +13,8 @@
  */
 
 typedef enum {
-    SERVO_PAN,   /* left/right */
-    SERVO_TILT,  /* up/down */
+    SERVO_PAN,   /* 0 = left, 180 = right, seen from behind the car */
+    SERVO_TILT,  /* bigger = further up */
     SERVO_COUNT
 } servo_id_t;
 

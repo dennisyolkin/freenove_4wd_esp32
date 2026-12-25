@@ -41,7 +41,8 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] System tab: firmware, memory, network and hardware details, I²C scan
   - [ ] Diagnostics tab: a card per component
     - [x] Sensors: distance, line, light, IR remote, battery
-    - [ ] Actuators: motors, servos, buzzer, LEDs, LED matrix
+    - [x] Motors (hold to run) and servos
+    - [ ] Buzzer, RGB LEDs, LED matrix
     - [ ] Camera
   - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
@@ -188,9 +189,9 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── main.tsx      # Entry point
 │       ├── app/          # Shell: App.tsx (layout), router.ts (tab in the URL), tabs.ts (tab list)
 │       ├── features/     # One folder per tab: diagnostics/, system/
-│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, icons (each with a CSS module)
+│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, HoldButton, Slider, icons (each with a CSS module)
 │       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: status, sensors, link quality, emergency stop, polling helper
+│       ├── state/        # Signals: status, sensors, motors, servos, link quality, emergency stop, polling helper
 │       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
@@ -255,7 +256,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~18 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~20 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -270,12 +271,12 @@ in the URL (`#/system`), so reload, the back button and bookmarks keep it.
 | Link dot + ms | Measured by the browser from the `/api/status` polls (every 2 s): green = the last polls answered, median round-trip under 400 ms; amber = a failure among the last 10 polls, or slower; red = 2 failures in a row (with a 3 s timeout, ~8 s after the car disappears) |
 | Wi-Fi bars | The car's RSSI: how well the *car hears the router*. The weak direction is the other one (the car transmits at only 8 dBm), which only the link dot shows |
 | Battery | Voltage and estimated percent; amber at 20 % or below, red at 10 % or below; "USB" without a battery. The estimate drops while the motors draw current |
-| Stop | Emergency stop: motors and buzzer off, one tap, no confirmation; **Esc** does the same on a keyboard |
+| Stop | Emergency stop: motors and buzzer off, one tap, no confirmation; **Esc** does the same on a keyboard. Also ends a held motor button |
 
 An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
 save makes it sleep between the router's beacons when there is no traffic.
 
-**Diagnostics tab.** One card per component, to check that it works. So far the sensors, live and
+**Diagnostics tab.** One card per component, to check that it works. The sensors are live and
 read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be
 read shows the error in its own card; the others keep updating.
 
@@ -284,6 +285,16 @@ refresh about every 0.7 s. The car's web server handles one request at a time an
 reading takes up to ~180 ms; with a timer per card, requests would queue up in the car and the
 emergency stop would wait behind all of them. This way it waits behind one sensor reading at most.
 The loop runs only while the tab is open. The battery comes from `/api/status`, which is polled anyway.
+
+*Motors* run only while a button is held (lift the car first). The page repeats a run command every
+250 ms, each lasting 800 ms, and sends a stop on release; if the connection drops, the car stops
+by itself within 0.8 s of the last command. Sliding off the button, leaving the tab or switching to
+another window counts as a release, and after a failed command the button must be pressed again.
+Motor commands go out one at a time, because two requests in flight can arrive in either order
+and a late "run" would undo a stop.
+
+*Servos* follow the slider while it is dragged: only the newest position is sent when the car is
+ready for the next one. The sliders show the angle last sent, since servos don't report theirs.
 
 **System tab.** What the car is running and on what hardware:
 
@@ -390,14 +401,16 @@ curl -X POST http://minicar.local/api/motors -d '{"wheel":"m1","speed":60}'
 curl -X POST http://minicar.local/api/motors/stop
 ```
 
-M1/M2 are the left side, M3/M4 the right side. A motor that turns the wrong way is fixed with its
+M1 is the front left wheel, M2 rear left, M3 front right and M4 rear right. A motor that turns the wrong way is fixed with its
 `BOARD_MOTOR_Mx_DIRECTION` in `main/board.h`. The motors need the battery switched on.
 
 ### Servos
 
-The pan-tilt head has two servos: `pan` (left/right, 0–180°) and `tilt` (up/down, 80–180°; lower
-would hit the car). Both centre at 90° on boot. Angles outside the limits are rejected with 400.
-A servo can't report its position, so `angle` is the last *commanded* angle.
+The pan-tilt head has two servos, both centred at 90° on boot. `pan` is 0–180°: 0 = left, 180 =
+right, seen from behind the car. `tilt` is 80–180°: bigger = further up, and below 80° the head
+would hit the car. Angles outside the limits are rejected with 400. A servo can't report its
+position, so `angle` is the last *commanded* angle. A servo that turns the wrong way is fixed with
+its `BOARD_SERVO_x_DIRECTION` in `main/board.h` (on this car both are `-1`).
 
 ```bash
 curl http://minicar.local/api/servos

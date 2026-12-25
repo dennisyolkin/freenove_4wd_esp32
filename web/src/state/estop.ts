@@ -1,10 +1,10 @@
 import { signal } from '@preact/signals'
 import { api } from '../api/client'
+import { cancelMotors } from './motors'
 
 /*
  * Emergency stop: motors and buzzer off, in one tap and without confirmation.
- * Motors also stop by themselves when commands stop arriving (each command has a duration),
- * so this is for anything still running from a command already sent.
+ * It also ends a held motor button, which would otherwise start the motors again.
  */
 
 export type EstopState = 'idle' | 'sending' | 'stopped' | 'failed'
@@ -18,8 +18,8 @@ let resetTimer: ReturnType<typeof setTimeout> | undefined
 export async function emergencyStop(): Promise<void> {
   clearTimeout(resetTimer)
   estopState.value = 'sending'
-  // Both at once: one failing must not delay or skip the other.
-  const results = await Promise.allSettled([api.stopMotors(), api.stopBuzzer()])
+  // All at once: one failing must not delay or skip the others.
+  const results = await Promise.allSettled([cancelMotors(), api.stopMotors(), api.stopBuzzer()])
   estopState.value = results.every((r) => r.status === 'fulfilled') ? 'stopped' : 'failed'
   resetTimer = setTimeout(() => (estopState.value = 'idle'), FEEDBACK_MS)
 }

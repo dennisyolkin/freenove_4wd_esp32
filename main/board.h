@@ -119,7 +119,7 @@
 /*
  * ---- Motors: PCA9685 channels driving each motor's H-bridge inputs ----
  * IN1 pulsing = forward, IN2 pulsing = reverse, both off = coast.
- * M1/M2 are the left side, M3/M4 the right side (from the vendor's turn logic).
+ * M1 = front left, M2 = rear left, M3 = front right, M4 = rear right (verified on the car).
  * DIRECTION: set to -1 if a motor turns the wrong way (wiring/mounting), +1 otherwise.
  */
 #define BOARD_MOTOR_M1_IN1      15
@@ -142,15 +142,19 @@
  * ---- Servos on the pan-tilt head (PCA9685 channels, connectors "Servo1"/"Servo2") ----
  * Pan  (Servo1): sits on the shield, turns the head left/right.
  * Tilt (Servo2): sits on the head, tips the sensor up/down; below 80 deg it hits the car.
+ * Angles mean the same on every car: pan 0 = left, 180 = right (seen from behind the car);
+ * a bigger tilt = further up. DIRECTION: -1 if a servo turns the other way on this car, +1 otherwise.
  * Both were assembled at 90 deg (centre). Pulse widths map 0 deg and 180 deg; adjust them
  * if 90 deg is visibly off-centre on a particular servo.
  */
 #define BOARD_SERVO_PAN_CHANNEL     0
 #define BOARD_SERVO_PAN_MIN_DEG     0
 #define BOARD_SERVO_PAN_MAX_DEG     180
+#define BOARD_SERVO_PAN_DIRECTION   -1
 #define BOARD_SERVO_TILT_CHANNEL    1
 #define BOARD_SERVO_TILT_MIN_DEG    80
 #define BOARD_SERVO_TILT_MAX_DEG    180
+#define BOARD_SERVO_TILT_DIRECTION  -1
 #define BOARD_SERVO_HOME_DEG        90
 #define BOARD_SERVO_PULSE_0_DEG_US      500
 #define BOARD_SERVO_PULSE_180_DEG_US    2500

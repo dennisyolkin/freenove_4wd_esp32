@@ -17,10 +17,10 @@
  */
 
 typedef enum {
-    MOTOR_M1,   /* left side */
-    MOTOR_M2,   /* left side */
-    MOTOR_M3,   /* right side */
-    MOTOR_M4,   /* right side */
+    MOTOR_M1,   /* front left */
+    MOTOR_M2,   /* rear left */
+    MOTOR_M3,   /* front right */
+    MOTOR_M4,   /* rear right */
     MOTOR_COUNT
 } motor_id_t;
 
