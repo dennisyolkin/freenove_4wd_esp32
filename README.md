@@ -50,7 +50,8 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Driving: WebSocket, joystick, keyboard, speed limit
     - [x] Live video, phone landscape layout, default tab
     - [x] Pan and tilt while driving
-    - [ ] Live distance and battery, horn, lights
+    - [x] Live distance and battery
+    - [ ] Horn and lights
   - [ ] Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
@@ -162,6 +163,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── battery.c/.h      # Battery voltage (ADC1)
 │   │   ├── battery_monitor.c/.h  # Low-battery protection: warns, then blocks the motors
 │   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
+│   │   ├── distance_monitor.c/.h  # Measures the distance in the background, while someone asks
 │   │   ├── ir_remote.c/.h    # Kit remote: key table, last key received
 │   │   ├── light_sensor.c/.h # Photoresistors: which side is brighter
 │   │   ├── leds.c/.h         # 12 RGB LEDs: colours, brightness, lends GPIO32 to the battery ADC
@@ -304,7 +306,9 @@ connection also takes control, and starts its video again.
 The left joystick or W A S D turns the head. It sets how fast the head turns, not where it points
 (`DEG_PER_SECOND` in `state/head.ts`), so the head stays where it is when released; *Look ahead*
 centres it. The picture shows the direction, since "forward" on the drive joystick is where the car
-points, not the camera. Emergency stop and broken connections also stop the head where it is.
+points, not the camera. Above it is the measured distance in that direction, amber below 50 cm and
+red below 20 cm. "No echo" doesn't mean that the way is clear: soft or steeply angled surfaces may not
+reflect the sound. Emergency stop and broken connections also stop the head where it is.
 
 If only the video fails, the picture is dimmed and marked, and the car can still be driven. The tab
 fits the screen without scrolling: picture above the controls on an upright phone, between them on a
@@ -315,9 +319,8 @@ read-only: distance, line sensor, light balance, last IR key and battery. A sens
 read shows the error in its own card; the others keep updating.
 
 One loop reads the sensors one after another, with a 300 ms pause between rounds, so the cards
-refresh about every 0.7 s. The car's web server handles one request at a time and a distance
-reading takes up to ~180 ms; with a timer per card, requests would queue up in the car and the
-emergency stop would wait behind all of them. This way it waits behind one sensor reading at most.
+refresh about every 0.5 s. The car's web server handles one request at a time; with a timer per
+card, requests would queue up in the car and the emergency stop would wait behind all of them. This way it waits behind one sensor reading at most.
 The loop runs only while the tab is open. The battery comes from `/api/status`, which is polled anyway.
 
 *Motors* run only while a button is held (lift the car first). The page repeats a run command every
@@ -487,8 +490,9 @@ separate requests. Each message gets one answer, in order:
 While a driver is connected, Wi-Fi power save is off. With it, answers took up to 0.5 s and some
 commands arrived after the previous one had expired, so the car would have stuttered.
 
-The state is `{"left":40,"right":40,"pan":120,"tilt":100}`: what was commanded last. One message can
-carry both commands. An invalid message changes nothing.
+The state is `{"left":40,"right":40,"pan":120,"tilt":100,"distance_mm":532}`: what was commanded
+last, and the [distance](#distance) where the head points (`null` = no echo; missing while there is no
+reading). One message can carry both commands. An invalid message changes nothing.
 
 A new connection takes over: the car stops, the old connection gets `{"taken_over":true}`, and its
 messages are ignored from then on. The car also stops when the driver's connection closes.
@@ -565,9 +569,16 @@ curl -X POST http://minicar.local/api/buzzer/stop
 ### Distance
 
 The HC-SR04 holds its Echo pin high for the sound's round trip; the ESP32's MCPWM capture unit
-timestamps both edges in hardware, and distance = time × 343 m/s ÷ 2. Each request returns the
-median of 3 pings (about 180 ms), which ignores an occasional bad reading. Reliable range is about
-2–200 cm; soft or steeply angled surfaces may reflect no echo, which gives `null`.
+timestamps both edges in hardware, and distance = time × 343 m/s ÷ 2.
+
+A small task (`hardware/distance_monitor.c`) pings about every 100 ms, so nobody has to wait for the
+echoes: a request returns the latest reading. The task runs only while someone asks for the distance,
+and pauses 2 s after the last request; the first one after a pause waits for a ping. A reading is the
+median of the last 3 pings, which ignores an occasional bad one. The sensor sits on the head, so only
+pings in the same direction are combined, and each reading keeps the head angles and the time.
+
+Reliable range is about 2–200 cm; soft or steeply angled surfaces may reflect no echo, which gives
+`null`.
 
 ```bash
 curl http://minicar.local/api/distance     # {"distance_mm": 532}

@@ -58,10 +58,16 @@
   top: 45%;
 }
 
-/* On top of the picture, like the state in CameraPicture. */
-.direction {
+.overlay {
   position: absolute;
   bottom: var(--space-2);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+/* On top of the picture, like the state in CameraPicture. */
+.label {
   margin: 0;
   padding: 0 var(--space-2);
   border-radius: var(--radius);
@@ -69,6 +75,20 @@
   color: #ffffff;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+.distance {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Fixed colors: the background is dark in both color schemes. */
+.close {
+  color: #ecc94b;
+}
+
+.veryClose {
+  color: #fc8181;
 }
 
 .status {

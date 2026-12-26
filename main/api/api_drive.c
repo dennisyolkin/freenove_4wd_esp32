@@ -7,6 +7,7 @@
 #include "cJSON.h"
 #include "esp_log.h"
 
+#include "hardware/distance_monitor.h"
 #include "hardware/motors.h"
 #include "hardware/servos.h"
 #include "http/http_util.h"
@@ -45,10 +46,25 @@ static esp_err_t send_text(httpd_req_t *req, char *text)
     return httpd_ws_send_frame(req, &frame);
 }
 
-/* Answer with the commanded speeds and head angles, or with `error` if it isn't NULL. */
+/* Append the distance to an answer: in mm, null without an echo, left out while there is no reading. */
+static void append_distance(char *text, size_t size)
+{
+    distance_reading_t reading;
+    if (distance_monitor_get(&reading, 0) != ESP_OK) { /* never waits: that would delay driving */
+        return;
+    }
+    size_t used = strlen(text);
+    if (reading.found) {
+        snprintf(text + used, size - used, ",\"distance_mm\":%d", reading.distance_mm);
+    } else {
+        snprintf(text + used, size - used, ",\"distance_mm\":null");
+    }
+}
+
+/* Answer with the car's state, or with `error` if it isn't NULL. */
 static esp_err_t send_answer(httpd_req_t *req, const char *error)
 {
-    char text[96];
+    char text[128];
     if (error) {
         snprintf(text, sizeof(text), "{\"error\":\"%s\"}", error);
     } else {
@@ -57,8 +73,10 @@ static esp_err_t send_answer(httpd_req_t *req, const char *error)
         servo_info_t pan, tilt;
         servos_get_info(SERVO_PAN, &pan);
         servos_get_info(SERVO_TILT, &tilt);
-        snprintf(text, sizeof(text), "{\"left\":%d,\"right\":%d,\"pan\":%d,\"tilt\":%d}",
+        snprintf(text, sizeof(text), "{\"left\":%d,\"right\":%d,\"pan\":%d,\"tilt\":%d",
                  speeds[MOTOR_M1], speeds[MOTOR_M3], pan.angle_deg, tilt.angle_deg);
+        append_distance(text, sizeof(text) - 1);
+        strcat(text, "}"); /* fits: append_distance() left room for it */
     }
     return send_text(req, text);
 }

@@ -14,8 +14,9 @@ import {
 import { createHeldControl } from './heldControl'
 
 /*
- * Live driving, and turning the head on the way (see head.ts). While the driver steers, the current command is repeated; each one expires in the
- * car after 500 ms, so the car stops by itself if the connection breaks.
+ * Live driving, and turning the head on the way (see head.ts). While the driver steers, the current
+ * command is repeated; each one expires in the car after 500 ms, so the car stops by itself if the
+ * connection breaks.
  *
  * The page waits for the car's answer before it repeats the command: on a slow link, old commands
  * then can't pile up on the way. Only a stop is sent at once, whatever is still on its way.
@@ -39,8 +40,8 @@ export interface Steering {
 const TICK_MS = 50
 /** Repeat the drive command after this long; a little less than two ticks, since timers vary. */
 const REPEAT_MS = 90
-/** Without steering, a message this often shows whether the connection still works. */
-const CHECK_MS = 1000
+/** Without steering, a message this often: shows whether the connection works, and gets the distance. */
+const CHECK_MS = 300
 /** Give up on the connection when an answer, or the connection itself, takes longer. */
 const TIMEOUT_MS = 2500
 const RECONNECT_MS = 1000
@@ -53,11 +54,14 @@ export const speedLimit = signal(SPEED_LIMIT.initial)
 const state = signal<DriveState>('off')
 const delay = signal<number | null>(null)
 const error = signal<string | null>(null)
+const distance = signal<number | null | undefined>(undefined)
 
 export const driveState: ReadonlySignal<DriveState> = state
 /** How long the car took to answer the last message, in ms. */
 export const driveDelayMs: ReadonlySignal<number | null> = delay
 export const driveError: ReadonlySignal<string | null> = error
+/** Distance in mm where the head points; null = no echo, undefined = no reading. */
+export const driveDistance: ReadonlySignal<number | null | undefined> = distance
 
 let socket: DriveSocket | null = null
 let timer: ReturnType<typeof setInterval> | undefined
@@ -105,8 +109,9 @@ function connect(): void {
         if ('error' in answer) {
           error.value = answer.error
           interrupt()
-        } else if (unanswered.length === 0) {
-          reportHeadAngles(answer)
+        } else {
+          distance.value = answer.distance_mm
+          if (unanswered.length === 0) reportHeadAngles(answer)
         }
       })
     },
@@ -125,6 +130,7 @@ function disconnected(next: DriveState): void {
   batch(() => {
     state.value = next
     delay.value = null
+    distance.value = undefined
   })
 }
 

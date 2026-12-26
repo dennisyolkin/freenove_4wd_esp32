@@ -8,7 +8,7 @@ import { createPoller } from './polling'
  * Live sensor readings, polled only while a component that shows them is on screen.
  *
  * One loop reads the sensors one after another. The car's web server handles one request at a
- * time and a distance reading takes ~180 ms (3 ultrasonic pings), so with a timer per sensor the
+ * time, so with a timer per sensor the
  * requests would queue up in the car, and an emergency stop would wait behind all of them.
  * This way it waits behind one at most.
  */

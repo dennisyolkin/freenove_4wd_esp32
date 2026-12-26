@@ -7,6 +7,7 @@ import { Slider } from '../../components/Slider'
 import { cameraError, cameraState, type CameraState } from '../../state/camera'
 import {
   driveDelayMs,
+  driveDistance,
   driveError,
   driveState,
   letGo,
@@ -79,7 +80,10 @@ function Cockpit() {
     <div class={styles.cockpit}>
       <div class={styles.video}>
         <CameraPicture />
-        <HeadDirection />
+        <div class={styles.overlay}>
+          <Distance />
+          <HeadDirection />
+        </div>
         {state !== 'takenOver' && VIDEO_ENDED.includes(cameraState.value) && (
           <button type="button" class={styles.restart} onClick={restartVideo}>
             Restart video
@@ -152,10 +156,23 @@ function giveUpFocusAfterDrag(): void {
   window.addEventListener('pointerup', done, { once: true })
 }
 
+/** Colors of the distance; the sensor can't tell how far the car needs to stop, so just a hint. */
+const CLOSE_MM = 500
+const VERY_CLOSE_MM = 200
+
+/** Distance to whatever the head points at. */
+function Distance() {
+  const mm = driveDistance.value
+  if (mm === undefined) return null
+  if (mm === null) return <p class={styles.label}>No echo</p>
+  const color = mm < VERY_CLOSE_MM ? styles.veryClose : mm < CLOSE_MM ? styles.close : ''
+  return <p class={`${styles.label} ${styles.distance} ${color}`}>{Math.round(mm / 10)} cm</p>
+}
+
 /** Which way the head points, as seen from the car: in the picture alone "forward" is a guess. */
 function HeadDirection() {
   const angles = headAngles.value
-  return angles && <p class={styles.direction}>{describeDirection(angles)}</p>
+  return angles && <p class={styles.label}>{describeDirection(angles)}</p>
 }
 
 function describeDirection({ pan, tilt }: HeadAngles): string {

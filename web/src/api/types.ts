@@ -53,8 +53,14 @@ export interface HeadAngles {
 /** Message to the WebSocket /api/drive: drive, turn the head, both, or nothing (`{}`). */
 export type DriveCommand = Partial<WheelSpeeds & HeadAngles>
 
-/** The car's answer to each message: what was commanded last, or why it refused. */
-export type DriveAnswer = (WheelSpeeds & HeadAngles) | { error: string }
+/** What was commanded last, and the distance measured where the head points. */
+export interface DriveStatus extends WheelSpeeds, HeadAngles {
+  /** null: no echo. Missing while there is no reading, e.g. just after connecting. */
+  distance_mm?: number | null
+}
+
+/** The car's answer to each message, or why it refused. */
+export type DriveAnswer = DriveStatus | { error: string }
 
 export type ServoName = 'pan' | 'tilt'
 

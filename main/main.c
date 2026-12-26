@@ -21,6 +21,7 @@
 #include "hardware/battery_monitor.h"
 #include "hardware/buzzer.h"
 #include "hardware/camera.h"
+#include "hardware/distance_monitor.h"
 #include "hardware/i2c_bus.h"
 #include "hardware/ir_remote.h"
 #include "hardware/led_matrix.h"
@@ -92,6 +93,8 @@ static void start_hardware(void)
     }
     if (ultrasonic_init() != ESP_OK) {
         ESP_LOGE(TAG, "Ultrasonic sensor unavailable");
+    } else if (distance_monitor_start() != ESP_OK) {
+        ESP_LOGE(TAG, "Distance monitor unavailable");
     }
     if (ir_remote_init() != ESP_OK) {
         ESP_LOGE(TAG, "IR receiver unavailable");
