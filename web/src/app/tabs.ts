@@ -24,7 +24,7 @@ export const TABS: readonly Tab[] = [
   { id: 'system', label: 'System', Icon: ChipIcon, Component: SystemTab },
 ]
 
-export const DEFAULT_TAB: TabId = 'diagnostics'
+export const DEFAULT_TAB: TabId = 'drive'
 
 /** Type guard: inside `if (isTabId(x))`, TypeScript treats x as a TabId. */
 export function isTabId(value: string): value is TabId {

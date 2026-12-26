@@ -46,7 +46,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Camera: snapshot and live stream
   - [ ] Drive tab
     - [x] Driving: WebSocket, joystick, keyboard, speed limit
-    - [ ] Live video, phone landscape layout, default tab
+    - [x] Live video, phone landscape layout, default tab
     - [ ] Pan and tilt while driving
     - [ ] Live distance and battery, horn, lights
   - [ ] Behaviours tab
@@ -195,9 +195,9 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── main.tsx      # Entry point
 │       ├── app/          # Shell: App.tsx (layout), router.ts (tab in the URL), tabs.ts (tab list)
 │       ├── features/     # One folder per tab: drive/, diagnostics/, system/
-│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, HoldButton, Joystick, Slider, icons (each with a CSS module)
+│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, CameraPicture, HoldButton, Joystick, Slider, icons (each with a CSS module)
 │       ├── api/          # Typed API client, drive WebSocket, MJPEG reader + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: status, driving, sensors, one file per actuator, link quality, emergency stop, polling helper
+│       ├── state/        # Signals: status, driving (with video), sensors, one file per actuator, link quality, emergency stop, polling helper
 │       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
@@ -262,7 +262,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~25 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~26 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -282,10 +282,11 @@ in the URL (`#/system`), so reload, the back button and bookmarks keep it.
 An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
 save makes it sleep between the router's beacons when there is no traffic.
 
-**Drive tab.** The car drives while the joystick, W A S D or an arrow key is held, and stops when it
-is released. The speed limit applies to both. Left and right always turn the nose that way, also in
-reverse; the page turns the joystick position into the speed of each side (`toSpeeds()` in
-`state/drive.ts`), so the steering can be tuned without flashing.
+**Drive tab** (the default). Live video and driving; both begin with *Start driving*, so opening the
+page never interrupts another driver. The car drives while the joystick, W A S D or an arrow key is
+held, and stops when it is released. The speed limit applies to both. Left and right always turn the
+nose that way, also in reverse; the page turns the joystick position into the speed of each side
+(`toSpeeds()` in `state/drive.ts`), so the steering can be tuned without flashing.
 
 Commands go over a [WebSocket](#driving-over-a-websocket). The page repeats the current command every
 100 ms, but only after the car answered the previous one, so old commands can't pile up on a slow
@@ -293,9 +294,13 @@ link. A stop is sent at once. If the connection breaks, the car stops within 0.5
 reconnects by itself. After any interruption (broken connection, emergency stop, another window in
 front) the control must be released before the car drives again.
 
-Opening the tab takes control from any other page, stopping the car first; the other page says
+Starting takes control and the video from any other page, stopping the car first; the other page says
 "Another device is driving" and can take control back. A page that reconnects after a broken
-connection also takes control.
+connection also takes control, and starts its video again.
+
+If only the video fails, the picture is dimmed and marked, and the car can still be driven. The tab
+fits the screen without scrolling: picture above the controls on an upright phone, between them on a
+phone held sideways (without the tab bar), and beside them on wide screens.
 
 **Diagnostics tab.** One card per component, to check that it works. The sensors are live and
 read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be

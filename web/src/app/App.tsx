@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { StatusBar } from '../components/StatusBar'
 import { TabBar } from '../components/TabBar'
+import { driveState } from '../state/drive'
 import { emergencyStop } from '../state/estop'
 import { startStatusPolling, stopStatusPolling } from '../state/status'
 import { currentTab } from './router'
@@ -32,10 +33,12 @@ export function App() {
     document.title = `${tab.label} · Minicar`
   }, [tab])
 
+  // While driving, the tab fits the screen instead of scrolling.
+  const driving = driveState.value !== 'off'
   return (
-    <div class={styles.app}>
+    <div class={`${styles.app} ${driving ? styles.driving : ''}`}>
       <StatusBar />
-      <TabBar />
+      <TabBar saveSpace={driving} />
       <main class={styles.content}>
         <OfflineBanner />
         <tab.Component />

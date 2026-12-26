@@ -1,0 +1,44 @@
+/* The upright picture is 480 x 640; reserving its place keeps the page from jumping. The parent
+   decides the size, by width or by height. */
+.frame {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  max-width: 100%;
+  border-radius: var(--radius);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.picture {
+  width: 100%;
+  height: 100%;
+}
+
+.picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.old {
+  opacity: 0.4;
+}
+
+/* White on dark in both themes: it lies on top of the picture. */
+.state {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+  margin: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 60%);
+  color: #ffffff;
+  font-size: 0.875rem;
+}
+
+.problem {
+  background: var(--color-fill-danger);
+}

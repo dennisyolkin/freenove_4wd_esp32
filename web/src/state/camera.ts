@@ -15,19 +15,19 @@ export type CameraState =
   | 'takenOver' // another viewer opened the stream
   | 'failed'
 
-export interface CameraPicture {
+export interface CameraImage {
   /** As it comes from the camera, which is mounted sideways. */
   bitmap: ImageBitmap
   bytes: number
 }
 
 const state = signal<CameraState>('empty')
-const picture = signal<CameraPicture | null>(null)
+const picture = signal<CameraImage | null>(null)
 const fps = signal<number | null>(null)
 const error = signal<string | null>(null)
 
 export const cameraState: ReadonlySignal<CameraState> = state
-export const cameraPicture: ReadonlySignal<CameraPicture | null> = picture
+export const cameraPicture: ReadonlySignal<CameraImage | null> = picture
 /** Pictures per second as they arrive here; null when not live. */
 export const cameraFps: ReadonlySignal<number | null> = fps
 export const cameraError: ReadonlySignal<string | null> = error

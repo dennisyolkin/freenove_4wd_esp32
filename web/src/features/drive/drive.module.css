@@ -1,45 +1,127 @@
-.tab {
+.start {
   max-width: 420px;
   margin: 0 auto;
 }
 
-.state {
-  margin: 0 0 var(--space-3);
-  text-align: center;
+.start p {
+  margin: 0 0 var(--space-4);
 }
 
-.takeBack {
-  display: block;
-  margin: 0 auto var(--space-3);
+.startButton {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.start .note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Fills the height that App leaves for it, so that everything fits without scrolling: the controls
+   take what they need, the picture gets the rest. Upright phones: picture above, controls below. */
+.cockpit {
+  flex: 1;
+  display: grid;
+  grid-template:
+    'video video' minmax(160px, 1fr)
+    'info stick' auto
+    / minmax(0, 1fr) clamp(150px, 46vw, 260px);
+  gap: var(--space-3) var(--space-4);
+  min-height: 0;
+  /* Hasty thumbs must not select text or zoom. */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.video {
+  grid-area: video;
+  position: relative;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* The picture's height is given, its width follows. */
+.video > :first-child {
+  height: 100%;
+}
+
+.restart {
+  position: absolute;
+  bottom: var(--space-3);
+}
+
+.info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.stick {
+  grid-area: stick;
+  align-self: center;
+}
+
+.state {
+  margin: 0;
+  font-weight: 600;
 }
 
 .readings {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-  margin: var(--space-4) 0;
-  text-align: center;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .readings dt {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
 .readings dd {
   margin: 0;
-  font-weight: 600;
+  text-align: right;
   font-variant-numeric: tabular-nums; /* digits don't jump sideways as they change */
 }
 
 .error {
-  margin: var(--space-2) 0;
+  margin: 0;
   color: var(--color-error);
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
-.note {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
+/* Wide screens: picture on the left, controls on the right (same width as in App.module.css). */
+@media (min-width: 720px) {
+  .cockpit {
+    grid-template:
+      'video info' 1fr
+      'video stick' auto
+      / minmax(0, 1fr) 280px;
+  }
+}
+
+/* Phones held sideways (keep in sync with App and TabBar): one thumb on each side. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cockpit {
+    grid-template: 'info video stick' minmax(0, 1fr) / 1fr 1fr 1fr;
+  }
+
+  .stick {
+    width: min(100%, 60vh);
+    justify-self: end;
+  }
+}
+
+/* Small phones held upright: the picture needs the room more than the readings do. */
+@media (max-width: 719px) and (orientation: portrait) and (max-height: 600px) {
+  .readings {
+    display: none;
+  }
 }
