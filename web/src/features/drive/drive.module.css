@@ -173,23 +173,40 @@
   }
 }
 
-/* Phones held sideways (keep in sync with App and TabBar): one thumb on each side. */
+/* Phones held sideways (keep in sync with App and TabBar): one thumb on each side. Browsers leave
+   only 290 to 330 px of height, so the joysticks take exactly what the controls above them leave. */
 @media (orientation: landscape) and (max-height: 500px) {
   .cockpit {
-    --stick-size: min(100%, 42dvh);
     grid-template:
       'status video speed' auto
       'look video stop' auto
       'head video drive' minmax(0, 1fr)
       / 1fr 1fr 1fr;
-    row-gap: var(--space-2);
+    row-gap: var(--space-1);
   }
 
-  .headStick {
-    justify-self: start;
+  .look,
+  .stop {
+    min-height: 40px;
+  }
+
+  /* As large as the cell allows, in both directions: cqw and cqh are 1% of the cell's size. */
+  .headStick,
+  .driveStick {
+    container-type: size;
+    display: grid;
+    align-items: end;
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .headStick > div,
+  .driveStick > div {
+    width: min(100cqw, 100cqh);
+    margin: 0;
   }
 
   .driveStick {
-    justify-self: end;
+    justify-items: end;
   }
 }

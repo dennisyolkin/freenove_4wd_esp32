@@ -311,8 +311,8 @@ red below 20 cm. "No echo" doesn't mean that the way is clear: soft or steeply a
 reflect the sound. Emergency stop and broken connections also stop the head where it is.
 
 If only the video fails, the picture is dimmed and marked, and the car can still be driven. The tab
-fits the screen without scrolling: picture above the controls on an upright phone, between them on a
-phone held sideways (without the tab bar), and beside the controls on wide screens.
+fits the screen without scrolling: picture above the controls on an upright phone, between the
+joysticks on a phone held sideways (without the tab bar), and beside the controls on wide screens.
 
 **Diagnostics tab.** One card per component, to check that it works. The sensors are live and
 read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be
