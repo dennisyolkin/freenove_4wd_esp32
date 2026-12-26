@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks'
+import type { HeadAngles } from '../../api/types'
 import { CameraPicture } from '../../components/CameraPicture'
 import { Card } from '../../components/Card'
 import { Joystick } from '../../components/Joystick'
@@ -7,15 +8,18 @@ import { cameraError, cameraState, type CameraState } from '../../state/camera'
 import {
   driveDelayMs,
   driveError,
-  driveSpeeds,
   driveState,
   letGo,
+  letGoOfHead,
   SPEED_LIMIT,
   speedLimit,
   steer,
+  turnHead,
   type DriveState,
 } from '../../state/drive'
 import { restartVideo, startSession, stopSession } from '../../state/driveSession'
+import { headAngles, lookAhead } from '../../state/head'
+import { CENTER_DEG } from '../../state/servos'
 import { status } from '../../state/status'
 import { listenToDriveKeys } from './driveKeys'
 import styles from './drive.module.css'
@@ -41,8 +45,8 @@ function StartCard() {
     <div class={styles.start}>
       <Card title="Drive">
         <p>
-          Hold the joystick, W A S D or the arrow keys to drive. Letting go stops the car, and so
-          does Esc.
+          The right joystick or the arrow keys drive, the left joystick or W A S D turns the camera.
+          Letting go stops the car, and so does Esc.
         </p>
         <button type="button" class={styles.startButton} onClick={startSession}>
           Start driving
@@ -60,21 +64,27 @@ function StartCard() {
 function Cockpit() {
   useEffect(listenToDriveKeys, [])
   const state = driveState.value
+  const ready = state === 'ready'
   return (
     <div class={styles.cockpit}>
       <div class={styles.video}>
         <CameraPicture />
+        <HeadDirection />
         {state !== 'takenOver' && VIDEO_ENDED.includes(cameraState.value) && (
           <button type="button" class={styles.restart} onClick={restartVideo}>
             Restart video
           </button>
         )}
       </div>
-      <div class={styles.info}>
+      <div class={styles.status}>
         <p class={styles.state} role="status">
           {STATE_TEXT[state]}
         </p>
-        <Readings />
+        <AnswerTime />
+        <ErrorText name="Driving" text={driveError.value} />
+        <ErrorText name="Video" text={cameraError.value} />
+      </div>
+      <div class={styles.speed} onPointerDown={giveUpFocusAfterDrag}>
         <Slider
           label="Speed limit"
           unit="%"
@@ -84,24 +94,36 @@ function Cockpit() {
           value={speedLimit.value}
           onInput={(limit) => (speedLimit.value = limit)}
         />
-        {state === 'takenOver' ? (
-          <button type="button" onClick={startSession}>
-            Take back control
-          </button>
-        ) : (
-          <button type="button" onClick={stopSession}>
-            Stop driving
-          </button>
-        )}
-        <ErrorText name="Driving" text={driveError.value} />
-        <ErrorText name="Video" text={cameraError.value} />
       </div>
-      <div class={styles.stick}>
+      <button type="button" class={styles.look} disabled={!ready} onClick={lookAhead}>
+        Look ahead
+      </button>
+      {state === 'takenOver' ? (
+        <button type="button" class={styles.stop} onClick={startSession}>
+          Take back control
+        </button>
+      ) : (
+        <button type="button" class={styles.stop} onClick={stopSession}>
+          Stop driving
+        </button>
+      )}
+      {/* onGrab: a new grab can't be left over from before an interruption, so it may act again,
+          even if a key is still held from then. */}
+      <div class={styles.headStick}>
         <Joystick
-          label="Joystick: up drives forward, left and right turn. On a keyboard, use W, A, S, D."
-          disabled={state !== 'ready'}
-          // A new grab can't be left over from before an interruption, so it may drive again, even
-          // if a key is still held from then.
+          name="Head"
+          label="Head joystick: turns the camera. On a keyboard, use W, A, S, D."
+          disabled={!ready}
+          onGrab={letGoOfHead}
+          onMove={({ x, y }) => turnHead({ pan: x, tilt: y })}
+          onRelease={letGoOfHead}
+        />
+      </div>
+      <div class={styles.driveStick}>
+        <Joystick
+          name="Drive"
+          label="Drive joystick: up drives forward, left and right turn. On a keyboard, use the arrow keys."
+          disabled={!ready}
           onGrab={letGo}
           onMove={({ x, y }) => steer({ throttle: y, turn: x })}
           onRelease={letGo}
@@ -109,6 +131,29 @@ function Cockpit() {
       </div>
     </div>
   )
+}
+
+/** A slider keeps the keyboard focus after a drag, and would then take the arrow keys that drive. */
+function giveUpFocusAfterDrag(): void {
+  const done = () => {
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+  }
+  window.addEventListener('pointerup', done, { once: true })
+}
+
+/** Which way the head points, as seen from the car: in the picture alone "forward" is a guess. */
+function HeadDirection() {
+  const angles = headAngles.value
+  return angles && <p class={styles.direction}>{describeDirection(angles)}</p>
+}
+
+function describeDirection({ pan, tilt }: HeadAngles): string {
+  const right = pan - CENTER_DEG
+  const up = tilt - CENTER_DEG
+  const parts = []
+  if (right !== 0) parts.push(`${Math.abs(right)}° ${right > 0 ? 'right' : 'left'}`)
+  if (up !== 0) parts.push(`${Math.abs(up)}° ${up > 0 ? 'up' : 'down'}`)
+  return `Head ${parts.join(', ') || 'straight ahead'}`
 }
 
 function ErrorText({ name, text }: { name: string; text: string | null }) {
@@ -120,18 +165,8 @@ function ErrorText({ name, text }: { name: string; text: string | null }) {
   )
 }
 
-/** What the car answered last. A component of its own, since it changes 10 times per second. */
-function Readings() {
-  const { left, right } = driveSpeeds.value
+/** How long the car takes to answer. A component of its own, since it changes with every answer. */
+function AnswerTime() {
   const delay = driveDelayMs.value
-  return (
-    <dl class={styles.readings}>
-      <dt>Left</dt>
-      <dd>{left}%</dd>
-      <dt>Right</dt>
-      <dd>{right}%</dd>
-      <dt>Answer</dt>
-      <dd>{delay === null ? '–' : `${delay} ms`}</dd>
-    </dl>
-  )
+  return <p class={styles.answer}>Answer {delay === null ? '–' : `${delay} ms`}</p>
 }

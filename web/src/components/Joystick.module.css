@@ -28,7 +28,12 @@
   width: 40%;
   height: 40%;
   border-radius: 50%;
+  display: grid;
+  place-items: center;
   background: var(--color-accent);
+  color: var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 600;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

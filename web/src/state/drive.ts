@@ -1,9 +1,20 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals'
 import { openDriveSocket, type DriveSocket } from '../api/driveSocket'
-import type { DriveCommand } from '../api/types'
+import type { DriveCommand, WheelSpeeds } from '../api/types'
+import {
+  forgetHeadAngles,
+  interruptHead,
+  letGoOfHead,
+  loadHeadLimits,
+  moveHead,
+  nextHeadAngles,
+  reportHeadAngles,
+  type HeadMotion,
+} from './head'
+import { createHeldControl } from './heldControl'
 
 /*
- * Live driving. While the driver steers, the current command is repeated; each one expires in the
+ * Live driving, and turning the head on the way (see head.ts). While the driver steers, the current command is repeated; each one expires in the
  * car after 500 ms, so the car stops by itself if the connection breaks.
  *
  * The page waits for the car's answer before it repeats the command: on a slow link, old commands
@@ -24,7 +35,10 @@ export interface Steering {
   turn: number
 }
 
-const REPEAT_MS = 100
+/** How often to look for something to send: often enough for the head to turn smoothly. */
+const TICK_MS = 50
+/** Repeat the drive command after this long; a little less than two ticks, since timers vary. */
+const REPEAT_MS = 90
 /** Without steering, a message this often shows whether the connection still works. */
 const CHECK_MS = 1000
 /** Give up on the connection when an answer, or the connection itself, takes longer. */
@@ -37,13 +51,10 @@ export const SPEED_LIMIT = { min: 10, max: 100, step: 5, initial: 40 }
 export const speedLimit = signal(SPEED_LIMIT.initial)
 
 const state = signal<DriveState>('off')
-const speeds = signal<DriveCommand>({ left: 0, right: 0 })
 const delay = signal<number | null>(null)
 const error = signal<string | null>(null)
 
 export const driveState: ReadonlySignal<DriveState> = state
-/** The wheel speeds the car confirmed last. */
-export const driveSpeeds: ReadonlySignal<DriveCommand> = speeds
 /** How long the car took to answer the last message, in ms. */
 export const driveDelayMs: ReadonlySignal<number | null> = delay
 export const driveError: ReadonlySignal<string | null> = error
@@ -56,13 +67,10 @@ let since = 0
 let unanswered: number[] = []
 let lastSent = 0
 
-/** Null while the driver doesn't steer. */
-let steering: Steering | null = null
-/** After an interruption the driver must let go first: the car must not start again by surprise. */
-let mustLetGo = false
+const steering = createHeldControl<Steering>()
 
 /** Turns steering into the speed of each side, in percent. */
-export function toSpeeds({ throttle, turn }: Steering, limit: number): DriveCommand {
+export function toSpeeds({ throttle, turn }: Steering, limit: number): WheelSpeeds {
   const left = throttle + turn
   const right = throttle - turn
   // Scale both down together where one exceeds full speed, which keeps the shape of the curve.
@@ -70,7 +78,7 @@ export function toSpeeds({ throttle, turn }: Steering, limit: number): DriveComm
   return { left: Math.round(left * scale), right: Math.round(right * scale) }
 }
 
-function send(command: DriveCommand | Record<string, never>): void {
+function send(command: DriveCommand): void {
   if (state.value !== 'ready' || !socket) return
   lastSent = performance.now()
   unanswered.push(lastSent)
@@ -86,6 +94,9 @@ function connect(): void {
     onOpen() {
       state.value = 'ready'
       send({})
+      loadHeadLimits().catch(() => {
+        // Without them the head can't be turned; tried again with the next connection.
+      })
     },
     onAnswer(answer) {
       const sent = unanswered.shift()
@@ -94,8 +105,8 @@ function connect(): void {
         if ('error' in answer) {
           error.value = answer.error
           interrupt()
-        } else {
-          speeds.value = answer
+        } else if (unanswered.length === 0) {
+          reportHeadAngles(answer)
         }
       })
     },
@@ -107,12 +118,12 @@ function connect(): void {
 /** End the connection; the car has stopped or will within 500 ms. */
 function disconnected(next: DriveState): void {
   interrupt()
+  forgetHeadAngles()
   socket?.close()
   socket = null
   since = performance.now()
   batch(() => {
     state.value = next
-    speeds.value = { left: 0, right: 0 }
     delay.value = null
   })
 }
@@ -122,11 +133,11 @@ function tick(): void {
   if (state.value === 'ready') {
     if (unanswered.length > 0) {
       if (now - unanswered[0] > TIMEOUT_MS) disconnected('connecting')
-    } else if (steering) {
-      send(toSpeeds(steering, speedLimit.value))
-    } else if (now - lastSent >= CHECK_MS) {
-      send({})
+      return
     }
+    const head = nextHeadAngles()
+    const wheels = steering.value && toSpeeds(steering.value, speedLimit.value)
+    if (head || now - lastSent >= (wheels ? REPEAT_MS : CHECK_MS)) send({ ...wheels, ...head })
   } else if (state.value === 'connecting' && document.visibilityState === 'visible') {
     if (now - since > (socket ? TIMEOUT_MS : RECONNECT_MS)) connect()
   }
@@ -135,7 +146,7 @@ function tick(): void {
 /** Connect, and take over from any other page that drives. */
 export function startDriving(): void {
   stopDriving()
-  timer = setInterval(tick, REPEAT_MS)
+  timer = setInterval(tick, TICK_MS)
   // Leaving the page counts as letting go: it may never see the "up" event then.
   window.addEventListener('blur', interrupt)
   document.addEventListener('visibilitychange', interrupt)
@@ -154,29 +165,30 @@ export function stopDriving(): void {
 
 /** Drive like this until the next call, or until letGo(). */
 export function steer(next: Steering): void {
-  if (mustLetGo || state.value !== 'ready') {
-    mustLetGo = true // steering before the car is ready must not start it later
-    return
-  }
-  const starting = !steering
-  steering = next
-  if (starting) {
+  const starting = !steering.value
+  steering.hold(next, state.value === 'ready')
+  if (starting && steering.value) {
     error.value = null
     if (unanswered.length === 0) send(toSpeeds(next, speedLimit.value)) // don't wait for the timer
   }
 }
 
-/** The driver released the controls. */
+/** The driver released the driving control. */
 export function letGo(): void {
-  if (steering) send({ left: 0, right: 0 })
-  steering = null
-  mustLetGo = false
+  if (steering.value) send({ left: 0, right: 0 })
+  steering.letGo()
 }
 
-/** Stop the car now, and ignore the controls until the driver lets go of them. */
+/** Turn the head like this until the next call, or until letGoOfHead(). */
+export function turnHead(next: HeadMotion): void {
+  moveHead(next, state.value === 'ready')
+}
+
+export { letGoOfHead }
+
+/** Stop the car and the head now, and ignore the controls until the driver lets go of them. */
 export function interrupt(): void {
-  // Stays set through a second interruption: the control may still be held from before the first.
-  const stillHeld = mustLetGo || steering !== null
-  letGo()
-  mustLetGo = stillHeld
+  if (steering.value) send({ left: 0, right: 0 })
+  steering.interrupt()
+  interruptHead()
 }

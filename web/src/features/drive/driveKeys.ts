@@ -1,52 +1,80 @@
-import { letGo, steer, type Steering } from '../../state/drive'
+import { letGo, letGoOfHead, steer, turnHead } from '../../state/drive'
 
 /*
- * Driving with WASD or the arrow keys: hold to drive, release to stop.
+ * Keyboard control: the arrow keys drive, W A S D turns the head. Both act while a key is held.
  * Keys are identified by their place on the keyboard (event.code), so any layout works.
  */
 
-const FORWARD = ['KeyW', 'ArrowUp']
-const BACKWARD = ['KeyS', 'ArrowDown']
-const LEFT = ['KeyA', 'ArrowLeft']
-const RIGHT = ['KeyD', 'ArrowRight']
-const DRIVE_KEYS = [...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT]
-const MODIFIERS = ['Meta', 'Control', 'Alt']
+/** Four keys that act like a joystick: x to the right, y up, each -1, 0 or 1. */
+interface KeyGroup {
+  up: string
+  down: string
+  left: string
+  right: string
+  onMove(x: number, y: number): void
+  onRelease(): void
+}
 
 /** While moving, a gentler turn: a full one would make the inner wheels stand still. */
 const TURN_WHILE_MOVING = 0.6
 
+const GROUPS: KeyGroup[] = [
+  {
+    up: 'ArrowUp',
+    down: 'ArrowDown',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    onMove: (x, y) => steer({ throttle: y, turn: y === 0 ? x : x * TURN_WHILE_MOVING }),
+    onRelease: letGo,
+  },
+  {
+    up: 'KeyW',
+    down: 'KeyS',
+    left: 'KeyA',
+    right: 'KeyD',
+    onMove: (x, y) => turnHead({ pan: x, tilt: y }),
+    onRelease: letGoOfHead,
+  },
+]
+
+const MODIFIERS = ['Meta', 'Control', 'Alt']
+
 const pressed = new Set<string>()
 
-function toSteering(): Steering {
-  const any = (codes: string[]) => (codes.some((code) => pressed.has(code)) ? 1 : 0)
-  const throttle = any(FORWARD) - any(BACKWARD)
-  const turn = any(RIGHT) - any(LEFT)
-  return { throttle, turn: throttle === 0 ? turn : turn * TURN_WHILE_MOVING }
+const codesOf = ({ up, down, left, right }: KeyGroup) => [up, down, left, right]
+const groupOf = (code: string) => GROUPS.find((group) => codesOf(group).includes(code))
+const isHeld = (group: KeyGroup) => codesOf(group).some((code) => pressed.has(code))
+
+function move(group: KeyGroup): void {
+  const is = (code: string) => (pressed.has(code) ? 1 : 0)
+  group.onMove(is(group.right) - is(group.left), is(group.up) - is(group.down))
 }
 
 function releaseAll(): void {
-  if (pressed.size === 0) return
+  const held = GROUPS.filter(isHeld)
   pressed.clear()
-  letGo()
+  for (const group of held) group.onRelease()
 }
 
 function onKeyDown(event: KeyboardEvent): void {
   // macOS doesn't report the release of a key while Cmd is held: the car would keep driving.
   if (MODIFIERS.includes(event.key)) releaseAll()
-  if (event.metaKey || event.ctrlKey || event.altKey || !DRIVE_KEYS.includes(event.code)) return
+  const group = groupOf(event.code)
+  if (!group || event.metaKey || event.ctrlKey || event.altKey) return
   // The arrow keys move a focused slider.
   if (event.target instanceof HTMLInputElement && event.code.startsWith('Arrow')) return
   event.preventDefault() // no page scrolling with the arrow keys
   if (event.repeat) return
-  if (pressed.size === 0) letGo() // a fresh start, whatever happened before
+  if (!isHeld(group)) group.onRelease() // a fresh start, whatever happened before
   pressed.add(event.code)
-  steer(toSteering())
+  move(group)
 }
 
 function onKeyUp(event: KeyboardEvent): void {
-  if (!pressed.delete(event.code)) return
-  if (pressed.size === 0) letGo()
-  else steer(toSteering())
+  const group = groupOf(event.code)
+  if (!group || !pressed.delete(event.code)) return
+  if (isHeld(group)) move(group)
+  else group.onRelease()
 }
 
 /** Listen to the keys; returns the function that ends it. */

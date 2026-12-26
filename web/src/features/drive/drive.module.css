@@ -23,13 +23,16 @@
 /* Fills the height that App leaves for it, so that everything fits without scrolling: the controls
    take what they need, the picture gets the rest. Upright phones: picture above, controls below. */
 .cockpit {
+  --stick-size: min(46vw, 24dvh, 220px);
   flex: 1;
   display: grid;
   grid-template:
-    'video video' minmax(160px, 1fr)
-    'info stick' auto
-    / minmax(0, 1fr) clamp(150px, 46vw, 260px);
-  gap: var(--space-3) var(--space-4);
+    'video video' minmax(120px, 1fr)
+    'status speed' auto
+    'look stop' auto
+    'head drive' auto
+    / minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
   min-height: 0;
   /* Hasty thumbs must not select text or zoom. */
   user-select: none;
@@ -52,20 +55,26 @@
 
 .restart {
   position: absolute;
-  bottom: var(--space-3);
+  top: 45%;
 }
 
-.info {
-  grid-area: info;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-2);
+/* On top of the picture, like the state in CameraPicture. */
+.direction {
+  position: absolute;
+  bottom: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 60%);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.stick {
-  grid-area: stick;
+.status {
+  grid-area: status;
   align-self: center;
+  font-size: 0.875rem;
 }
 
 .state {
@@ -73,55 +82,86 @@
   font-weight: 600;
 }
 
-.readings {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.answer {
   margin: 0;
-  font-size: 0.875rem;
-}
-
-.readings dt {
   color: var(--color-text-muted);
-}
-
-.readings dd {
-  margin: 0;
-  text-align: right;
   font-variant-numeric: tabular-nums; /* digits don't jump sideways as they change */
 }
 
 .error {
   margin: 0;
   color: var(--color-error);
-  font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.speed {
+  grid-area: speed;
+  font-size: 0.875rem;
+}
+
+/* Lower than usual, to leave more of the height to the picture. */
+.speed input {
+  height: 32px;
+}
+
+.look {
+  grid-area: look;
+}
+
+.stop {
+  grid-area: stop;
+}
+
+.headStick,
+.driveStick {
+  width: var(--stick-size);
+  align-self: end;
+  justify-self: center;
+}
+
+.headStick {
+  grid-area: head;
+}
+
+.driveStick {
+  grid-area: drive;
 }
 
 /* Wide screens: picture on the left, controls on the right (same width as in App.module.css). */
 @media (min-width: 720px) {
   .cockpit {
+    --stick-size: 200px;
     grid-template:
-      'video info' 1fr
-      'video stick' auto
-      / minmax(0, 1fr) 280px;
+      'video status speed' 1fr
+      'video look stop' auto
+      'video head drive' auto
+      / minmax(0, 1fr) 200px 200px;
+    row-gap: var(--space-4);
+  }
+
+  .status,
+  .speed {
+    align-self: end;
   }
 }
 
 /* Phones held sideways (keep in sync with App and TabBar): one thumb on each side. */
 @media (orientation: landscape) and (max-height: 500px) {
   .cockpit {
-    grid-template: 'info video stick' minmax(0, 1fr) / 1fr 1fr 1fr;
+    --stick-size: min(100%, 42dvh);
+    grid-template:
+      'status video speed' auto
+      'look video stop' auto
+      'head video drive' minmax(0, 1fr)
+      / 1fr 1fr 1fr;
+    row-gap: var(--space-2);
   }
 
-  .stick {
-    width: min(100%, 60vh);
+  .headStick {
+    justify-self: start;
+  }
+
+  .driveStick {
     justify-self: end;
-  }
-}
-
-/* Small phones held upright: the picture needs the room more than the readings do. */
-@media (max-width: 719px) and (orientation: portrait) and (max-height: 600px) {
-  .readings {
-    display: none;
   }
 }

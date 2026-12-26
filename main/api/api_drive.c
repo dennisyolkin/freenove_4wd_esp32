@@ -8,6 +8,7 @@
 #include "esp_log.h"
 
 #include "hardware/motors.h"
+#include "hardware/servos.h"
 #include "http/http_util.h"
 #include "net/wifi.h"
 
@@ -21,7 +22,7 @@ static const char *TAG = "api_drive";
 /* The page repeats its command every 100 ms while driving. This bridges a few slow round trips,
  * and still stops the car soon after the connection breaks. */
 #define COMMAND_MS          500
-#define MAX_MESSAGE         64      /* longest message accepted, in bytes */
+#define MAX_MESSAGE         80      /* longest message accepted, in bytes */
 
 #define NO_DRIVER           -1
 
@@ -44,7 +45,7 @@ static esp_err_t send_text(httpd_req_t *req, char *text)
     return httpd_ws_send_frame(req, &frame);
 }
 
-/* Answer with the commanded speeds, or with `error` if it isn't NULL. */
+/* Answer with the commanded speeds and head angles, or with `error` if it isn't NULL. */
 static esp_err_t send_answer(httpd_req_t *req, const char *error)
 {
     char text[96];
@@ -53,12 +54,27 @@ static esp_err_t send_answer(httpd_req_t *req, const char *error)
     } else {
         int speeds[MOTOR_COUNT];
         motors_get_speeds(speeds);
-        snprintf(text, sizeof(text), "{\"left\":%d,\"right\":%d}", speeds[MOTOR_M1], speeds[MOTOR_M3]);
+        servo_info_t pan, tilt;
+        servos_get_info(SERVO_PAN, &pan);
+        servos_get_info(SERVO_TILT, &tilt);
+        snprintf(text, sizeof(text), "{\"left\":%d,\"right\":%d,\"pan\":%d,\"tilt\":%d}",
+                 speeds[MOTOR_M1], speeds[MOTOR_M3], pan.angle_deg, tilt.angle_deg);
     }
     return send_text(req, text);
 }
 
-/* Run the command in a message. Returns NULL on success, or an error message. */
+/* Read a head angle from a message; false if it isn't there. Clears `*valid` if it is out of range. */
+static bool read_angle(const cJSON *message, servo_id_t servo, int *angle, bool *valid)
+{
+    servo_info_t info;
+    servos_get_info(servo, &info);
+    return http_json_int(message, info.name, info.min_deg, info.max_deg, angle, valid);
+}
+
+/*
+ * Run the commands in a message; driving and the head are independent of each other.
+ * Returns NULL on success, or an error message. An invalid message changes nothing.
+ */
 static const char *run_message(const cJSON *message)
 {
     if (!cJSON_IsObject(message)) {
@@ -71,13 +87,31 @@ static const char *run_message(const cJSON *message)
     if (!valid || has_left != has_right) {
         return "left and right must both be integers -100..100";
     }
-    if (!has_left) {
-        return NULL; /* connection check */
+    int pan = 0, tilt = 0;
+    bool has_pan = read_angle(message, SERVO_PAN, &pan, &valid);
+    bool has_tilt = read_angle(message, SERVO_TILT, &tilt, &valid);
+    if (!valid) {
+        return "pan and tilt must be integers within the servo's limits";
     }
-    if (!motors_ready()) {
-        return "motors unavailable (PCA9685 not found)";
+
+    if (has_left) {
+        if (!motors_ready()) {
+            return "motors unavailable (PCA9685 not found)";
+        }
+        if (motors_set_sides(left, right, COMMAND_MS) != ESP_OK) {
+            return "motor command failed";
+        }
     }
-    return motors_set_sides(left, right, COMMAND_MS) == ESP_OK ? NULL : "motor command failed";
+    if (has_pan || has_tilt) {
+        if (!servos_ready()) {
+            return "servos unavailable (PCA9685 not found)";
+        }
+        if ((has_pan && servos_set(SERVO_PAN, pan) != ESP_OK) ||
+            (has_tilt && servos_set(SERVO_TILT, tilt) != ESP_OK)) {
+            return "servo command failed";
+        }
+    }
+    return NULL;
 }
 
 /* Called for each message. Returning an error closes the connection, which stops the car. */

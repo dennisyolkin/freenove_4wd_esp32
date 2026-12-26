@@ -4,11 +4,8 @@ import { ResourceView } from '../../components/ResourceView'
 import { Slider } from '../../components/Slider'
 import type { Editable } from '../../state/editable'
 import { useResource } from '../../state/resource'
-import { panServo, tiltServo } from '../../state/servos'
+import { CENTER_DEG, panServo, tiltServo } from '../../state/servos'
 import styles from './diagnostics.module.css'
-
-/** Both servos were assembled at this angle; the car also moves them there when it starts. */
-const CENTER_DEG = 90
 
 function moveTo(servo: Editable<Servo>, angle: number): void {
   const current = servo.data.value

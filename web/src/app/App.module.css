@@ -31,6 +31,13 @@
   min-height: 0;
 }
 
+@media (max-width: 719px) {
+  .driving .content {
+    padding-top: var(--space-2);
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2));
+  }
+}
+
 /* Phones held sideways: no tab bar while driving (see TabBar), but maybe a notch at the side. */
 @media (orientation: landscape) and (max-height: 500px) {
   .driving .content {

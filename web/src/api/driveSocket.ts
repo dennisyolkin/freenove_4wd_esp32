@@ -7,7 +7,7 @@ import type { DriveAnswer, DriveCommand } from './types'
 
 export interface DriveSocket {
   /** Send a command, or `{}` to only check the connection. The car answers every message, in order. */
-  send(command: DriveCommand | Record<string, never>): void
+  send(command: DriveCommand): void
   close(): void
 }
 

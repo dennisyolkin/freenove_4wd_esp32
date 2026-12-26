@@ -47,7 +47,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [ ] Drive tab
     - [x] Driving: WebSocket, joystick, keyboard, speed limit
     - [x] Live video, phone landscape layout, default tab
-    - [ ] Pan and tilt while driving
+    - [x] Pan and tilt while driving
     - [ ] Live distance and battery, horn, lights
   - [ ] Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
@@ -262,7 +262,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~26 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~27 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -283,7 +283,7 @@ An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms):
 save makes it sleep between the router's beacons when there is no traffic.
 
 **Drive tab** (the default). Live video and driving; both begin with *Start driving*, so opening the
-page never interrupts another driver. The car drives while the joystick, W A S D or an arrow key is
+page never interrupts another driver. The car drives while the right joystick or an arrow key is
 held, and stops when it is released. The speed limit applies to both. Left and right always turn the
 nose that way, also in reverse; the page turns the joystick position into the speed of each side
 (`toSpeeds()` in `state/drive.ts`), so the steering can be tuned without flashing.
@@ -298,9 +298,14 @@ Starting takes control and the video from any other page, stopping the car first
 "Another device is driving" and can take control back. A page that reconnects after a broken
 connection also takes control, and starts its video again.
 
+The left joystick or W A S D turns the head. It sets how fast the head turns, not where it points
+(`DEG_PER_SECOND` in `state/head.ts`), so the head stays where it is when released; *Look ahead*
+centres it. The picture shows the direction, since "forward" on the drive joystick is where the car
+points, not the camera. Emergency stop and broken connections also stop the head where it is.
+
 If only the video fails, the picture is dimmed and marked, and the car can still be driven. The tab
 fits the screen without scrolling: picture above the controls on an upright phone, between them on a
-phone held sideways (without the tab bar), and beside them on wide screens.
+phone held sideways (without the tab bar), and beside the controls on wide screens.
 
 **Diagnostics tab.** One card per component, to check that it works. The sensors are live and
 read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be
@@ -445,18 +450,22 @@ M1 is the front left wheel, M2 rear left, M3 front right and M4 rear right. A mo
 
 ### Driving over a WebSocket
 
-`/api/drive` is a WebSocket: one connection that stays open and keeps messages in order, so a stop
-can't be overtaken by an older command, as could happen with separate requests. Each message gets
-one answer, in order:
+`/api/drive` is a WebSocket for driving and turning the head: one connection that stays open and
+keeps messages in order, so a stop can't be overtaken by an older command, as could happen with
+separate requests. Each message gets one answer, in order:
 
 | Message | Answer |
 |---|---|
-| `{"left":40,"right":40}` | `{"left":40,"right":40}`. The command expires after 500 ms unless it is repeated |
-| `{}` | The current speeds; just checks the connection |
+| `{"left":40,"right":40}` | The state (see below). The command expires after 500 ms unless it is repeated |
+| `{"pan":120,"tilt":100}` | The state. Either angle can be left out; the head stays there |
+| `{}` | The state; just checks the connection |
 | Anything else | `{"error":"<message>"}` |
 
 While a driver is connected, Wi-Fi power save is off. With it, answers took up to 0.5 s and some
 commands arrived after the previous one had expired, so the car would have stuttered.
+
+The state is `{"left":40,"right":40,"pan":120,"tilt":100}`: what was commanded last. One message can
+carry both commands. An invalid message changes nothing.
 
 A new connection takes over: the car stops, the old connection gets `{"taken_over":true}`, and its
 messages are ignored from then on. The car also stops when the driver's connection closes.

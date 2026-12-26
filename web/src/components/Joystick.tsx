@@ -8,6 +8,9 @@ export interface JoystickPosition {
 }
 
 interface Props {
+  /** Shown on the knob, e.g. "Drive". */
+  name: string
+  /** Read by screen readers. */
   label: string
   disabled: boolean
   /** Called once when the knob is grabbed, before the first onMove. */
@@ -29,7 +32,7 @@ function withDeadZone(value: number): number {
 }
 
 /** A knob to drag with a finger or the mouse; it springs back when released. */
-export function Joystick({ label, disabled, onGrab, onMove, onRelease }: Props) {
+export function Joystick({ name, label, disabled, onGrab, onMove, onRelease }: Props) {
   const [knob, setKnob] = useState(CENTER)
   const held = useRef<number | null>(null) // the pointer that holds the knob
 
@@ -78,7 +81,9 @@ export function Joystick({ label, disabled, onGrab, onMove, onRelease }: Props) 
           left: `${50 + knob.x * TRAVEL * 50}%`,
           top: `${50 - knob.y * TRAVEL * 50}%`,
         }}
-      />
+      >
+        {name}
+      </div>
     </div>
   )
 }

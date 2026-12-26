@@ -38,14 +38,23 @@ export interface MotorsState {
   wheels: [number, number, number, number]
 }
 
-/** Message to the WebSocket /api/drive: speed of each side, percent -100..100. */
-export interface DriveCommand {
+/** Speed of each side, percent -100..100. */
+export interface WheelSpeeds {
   left: number
   right: number
 }
 
-/** The car's answer to each message: the commanded speeds, or why it refused. */
-export type DriveAnswer = DriveCommand | { error: string }
+/** Degrees: pan 0 = left, 180 = right, seen from behind the car; a bigger tilt is further up. */
+export interface HeadAngles {
+  pan: number
+  tilt: number
+}
+
+/** Message to the WebSocket /api/drive: drive, turn the head, both, or nothing (`{}`). */
+export type DriveCommand = Partial<WheelSpeeds & HeadAngles>
+
+/** The car's answer to each message: what was commanded last, or why it refused. */
+export type DriveAnswer = (WheelSpeeds & HeadAngles) | { error: string }
 
 export type ServoName = 'pan' | 'tilt'
 
