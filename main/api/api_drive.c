@@ -98,7 +98,11 @@ static const char *run_message(const cJSON *message)
         if (!motors_ready()) {
             return "motors unavailable (PCA9685 not found)";
         }
-        if (motors_set_sides(left, right, COMMAND_MS) != ESP_OK) {
+        esp_err_t err = motors_set_sides(left, right, COMMAND_MS);
+        if (err == ESP_ERR_NOT_ALLOWED) {
+            return "battery empty, motors blocked";
+        }
+        if (err != ESP_OK) {
             return "motor command failed";
         }
     }

@@ -26,9 +26,10 @@ static const motor_hw_t MOTORS[MOTOR_COUNT] = {
 };
 
 static pca9685_handle_t s_pwm;
-static SemaphoreHandle_t s_lock;        /* guards s_speeds, s_deadline_us and PCA9685 writes */
+static SemaphoreHandle_t s_lock;        /* guards the variables below and PCA9685 writes */
 static esp_timer_handle_t s_stop_timer; /* one-shot: stops the motors when a command expires */
 static int s_speeds[MOTOR_COUNT];
+static bool s_blocked;                  /* no movement allowed, see motors_set_blocked() */
 static int64_t s_deadline_us;           /* when the current command expires (esp_timer time) */
 
 /* Percent (1..100) -> PCA9685 duty above the dead zone (BOARD_MOTOR_MIN_DUTY..4096). */
@@ -57,6 +58,16 @@ static esp_err_t apply_motor(motor_id_t id, int speed)
     return pca9685_set_duty_pair(s_pwm, m->in2, duty_in2, duty_in1);
 }
 
+static bool is_moving(const int speeds[MOTOR_COUNT])
+{
+    for (int i = 0; i < MOTOR_COUNT; i++) {
+        if (speeds[i] != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Apply speeds to all motors and (re)arm the auto-stop timer. Caller holds s_lock. */
 static esp_err_t apply_locked(const int speeds[MOTOR_COUNT], uint32_t duration_ms)
 {
@@ -71,11 +82,7 @@ static esp_err_t apply_locked(const int speeds[MOTOR_COUNT], uint32_t duration_m
     }
 
     esp_timer_stop(s_stop_timer); /* fails harmlessly if the timer isn't running */
-    bool moving = false;
-    for (int i = 0; i < MOTOR_COUNT; i++) {
-        moving = moving || speeds[i] != 0;
-    }
-    if (moving) {
+    if (is_moving(speeds)) {
         s_deadline_us = esp_timer_get_time() + (int64_t)duration_ms * 1000;
         esp_timer_start_once(s_stop_timer, (uint64_t)duration_ms * 1000);
     }
@@ -100,7 +107,7 @@ static esp_err_t apply(const int speeds[MOTOR_COUNT], uint32_t duration_ms)
                         TAG, "duration out of range");
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    esp_err_t err = apply_locked(speeds, duration_ms);
+    esp_err_t err = s_blocked && is_moving(speeds) ? ESP_ERR_NOT_ALLOWED : apply_locked(speeds, duration_ms);
     xSemaphoreGive(s_lock);
     return err;
 }
@@ -153,6 +160,17 @@ esp_err_t motors_init(pca9685_handle_t pwm)
 bool motors_ready(void)
 {
     return s_pwm != NULL;
+}
+
+esp_err_t motors_set_blocked(bool blocked)
+{
+    ESP_RETURN_ON_FALSE(motors_ready(), ESP_ERR_INVALID_STATE, TAG, "not initialised");
+    static const int stopped[MOTOR_COUNT] = { 0 };
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_blocked = blocked;
+    esp_err_t err = blocked ? apply_locked(stopped, 0) : ESP_OK;
+    xSemaphoreGive(s_lock);
+    return err;
 }
 
 esp_err_t motors_set_sides(int left, int right, uint32_t duration_ms)

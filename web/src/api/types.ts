@@ -204,11 +204,14 @@ export interface SystemInfo {
   slots: AppSlot[]
 }
 
-/** GET /api/status */
+/** "empty": the car blocks the motors until the battery is charged. */
+export type BatteryState = 'ok' | 'low' | 'empty'
+
 /** Battery in GET /api/status: only the "present" flag when it is switched off (USB power). */
 export type BatteryStatus =
-  { present: true; voltage_mv: number; percent: number } | { present: false }
+  { present: true; voltage_mv: number; percent: number; state: BatteryState } | { present: false }
 
+/** GET /api/status */
 export interface Status {
   uptime_s: number
   heap: {

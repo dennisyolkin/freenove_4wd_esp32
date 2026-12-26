@@ -1,6 +1,6 @@
-import { batch, signal } from '@preact/signals'
+import { batch, computed, signal } from '@preact/signals'
 import { api } from '../api/client'
-import type { Status } from '../api/types'
+import type { BatteryState, Status } from '../api/types'
 import { recordPoll } from './link'
 import { createPoller } from './polling'
 
@@ -12,6 +12,11 @@ import { createPoller } from './polling'
 
 /** Latest status from the car, or null before the first successful response. */
 export const status = signal<Status | null>(null)
+/** 'ok' also if the battery is off or can't be read. */
+export const batteryState = computed<BatteryState>(() => {
+  const battery = status.value?.battery
+  return battery?.present ? battery.state : 'ok'
+})
 /** Counts restarts seen while the page is open: the car's uptime went backwards. */
 export const restarts = signal(0)
 export const lastUpdated = signal<Date | null>(null)

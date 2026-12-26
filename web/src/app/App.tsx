@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks'
+import { BatteryBanner } from '../components/BatteryBanner'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { StatusBar } from '../components/StatusBar'
 import { TabBar } from '../components/TabBar'
@@ -41,6 +42,8 @@ export function App() {
       <TabBar saveSpace={driving} />
       <main class={styles.content}>
         <OfflineBanner />
+        {!driving && <BatteryBanner />}{' '}
+        {/* the Drive tab has no height to spare, and shows it itself */}
         <tab.Component />
       </main>
     </div>

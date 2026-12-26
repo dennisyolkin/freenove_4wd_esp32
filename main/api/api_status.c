@@ -9,7 +9,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 
-#include "hardware/battery.h"
+#include "hardware/battery_monitor.h"
 #include "http/http_util.h"
 #include "net/wifi.h"
 
@@ -83,19 +83,30 @@ static void add_wifi(cJSON *root)
     cJSON_AddStringToObject(wifi, "ip", ip);
 }
 
-/* {"present": true, "voltage_mv": 7620, "percent": 63}, {"present": false}, or null if unreadable. */
+static const char *battery_state_str(battery_state_t state)
+{
+    switch (state) {
+    case BATTERY_LOW:   return "low";
+    case BATTERY_EMPTY: return "empty";
+    default:            return "ok";
+    }
+}
+
+/* {"present": true, "voltage_mv": 7620, "percent": 54, "state": "ok"}, {"present": false}, or null
+ * if unreadable. */
 static void add_battery(cJSON *root)
 {
-    battery_reading_t reading;
-    if (!battery_ready() || battery_read(&reading) != ESP_OK) {
+    battery_status_t status;
+    if (battery_monitor_get(&status) != ESP_OK) {
         cJSON_AddNullToObject(root, "battery");
         return;
     }
     cJSON *battery = cJSON_AddObjectToObject(root, "battery");
-    cJSON_AddBoolToObject(battery, "present", reading.present);
-    if (reading.present) {
-        cJSON_AddNumberToObject(battery, "voltage_mv", reading.voltage_mv);
-        cJSON_AddNumberToObject(battery, "percent", reading.percent);
+    cJSON_AddBoolToObject(battery, "present", status.present);
+    if (status.present) {
+        cJSON_AddNumberToObject(battery, "voltage_mv", status.voltage_mv);
+        cJSON_AddNumberToObject(battery, "percent", status.percent);
+        cJSON_AddStringToObject(battery, "state", battery_state_str(status.state));
     }
 }
 

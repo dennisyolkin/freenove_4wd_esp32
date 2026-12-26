@@ -82,6 +82,14 @@
   font-weight: 600;
 }
 
+.low {
+  color: var(--color-warn);
+}
+
+.empty {
+  color: var(--color-error);
+}
+
 .answer {
   margin: 0;
   color: var(--color-text-muted);

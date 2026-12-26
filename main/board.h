@@ -43,6 +43,11 @@
 #define BOARD_BATTERY_DIVIDER_X1000     3974    /* nominally 4000; calibrated at 8.44 V */
 #define BOARD_BATTERY_CELLS             2
 #define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
+/* Protection (battery_monitor.c). Li-ion cells are damaged somewhere below 2.5..3.0 V each; the rest
+ * is margin, since only the sum of both cells is measured and one may be weaker than the other. */
+#define BOARD_BATTERY_LOW_MV            7000    /* warn */
+#define BOARD_BATTERY_EMPTY_MV          6600    /* block the motors */
+#define BOARD_BATTERY_RECOVERED_MV      7400    /* charged again; well above what a rest recovers */
 
 /*
  * ---- WS2812 RGB LEDs ----

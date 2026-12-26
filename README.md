@@ -28,6 +28,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] LED matrix (`/api/matrix`)
   - [x] Buzzer (`/api/buzzer`)
   - [x] Battery voltage (in `/api/status`)
+  - [x] Low-battery protection: warning, motors blocked when empty
   - [x] Ultrasonic distance (`/api/distance`)
   - [x] Photoresistors (`/api/light`)
   - [x] WS2812 RGB LEDs (`/api/leds`, shares GPIO32 with the battery reading)
@@ -44,6 +45,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Motors (hold to run) and servos
     - [x] Buzzer, RGB LEDs, LED matrix
     - [x] Camera: snapshot and live stream
+    - [x] Low-battery warning
   - [ ] Drive tab
     - [x] Driving: WebSocket, joystick, keyboard, speed limit
     - [x] Live video, phone landscape layout, default tab
@@ -158,6 +160,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── buzzer.c/.h       # Passive buzzer on LEDC PWM; background note sequencer
 │   │   ├── adc1.c/.h         # Shared ADC1 unit + factory calibration
 │   │   ├── battery.c/.h      # Battery voltage (ADC1)
+│   │   ├── battery_monitor.c/.h  # Low-battery protection: warns, then blocks the motors
 │   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
 │   │   ├── ir_remote.c/.h    # Kit remote: key table, last key received
 │   │   ├── light_sensor.c/.h # Photoresistors: which side is brighter
@@ -416,7 +419,7 @@ curl http://minicar.local/api/status
     "psram": { "total": 4194304, "free": 4189872, "min_free": 4067636, "largest_block": 4128768 }
   },
   "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
-  "battery": { "present": true, "voltage_mv": 8100, "percent": 85 },
+  "battery": { "present": true, "voltage_mv": 8100, "percent": 85, "state": "ok" },
   "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0" },
   "reset_reason": "power_on"
 }
@@ -425,9 +428,29 @@ curl http://minicar.local/api/status
 Errors are returned as `{"error": "<message>"}` with a matching HTTP status code.
 
 `battery` is `{"present": false}` when the battery is switched off (USB power only), and `null` if it
-can't be read. `percent` is a rough estimate from a Li-ion voltage table; the voltage drops a little
-while the motors run. To calibrate, measure the battery with a multimeter and adjust
+can't be read. The voltage is averaged over about 2 s. `percent` is a rough estimate from a Li-ion
+voltage table; the voltage drops a little while the motors run. `state` is `ok`, `low` or `empty`
+(see [Low-battery protection](#low-battery-protection)). To calibrate, measure the battery with a multimeter and adjust
 `BOARD_BATTERY_DIVIDER_X1000` in `main/board.h`: new = old × multimeter_mv / reported_mv.
+
+### Low-battery protection
+
+The kit's 18650 cells have no protection circuit, and are damaged when they are drained too far.
+A small task (`hardware/battery_monitor.c`) measures twice a second:
+
+| State | When | What happens |
+|---|---|---|
+| `ok` | | |
+| `low` | below 7.0 V for 10 s | Two beeps, and a message on the page |
+| `empty` | below 6.6 V for 3 s | The motors stop and stay blocked (503 from `/api/motors`, an error from `/api/drive`), a beep every 30 s, and a message on the page |
+
+While driving, the Drive tab shows the message in its status line. Short dips don't count. A state ends when the voltage has been above 7.4 V for 10 s,
+after a restart, or on USB power alone; otherwise the car would start again as soon as the resting
+battery recovers a little. The limits are `BOARD_BATTERY_*_MV` in `main/board.h`.
+
+**Switch the car off when it beeps.** The firmware can't do that, and the electronics keep draining
+the battery. Only the sum of both cells is measured, so check now and then that they have the same
+voltage.
 
 ### Motors
 

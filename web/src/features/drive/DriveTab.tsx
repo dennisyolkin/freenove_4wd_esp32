@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks'
-import type { HeadAngles } from '../../api/types'
+import type { BatteryState, HeadAngles } from '../../api/types'
 import { CameraPicture } from '../../components/CameraPicture'
 import { Card } from '../../components/Card'
 import { Joystick } from '../../components/Joystick'
@@ -20,14 +20,20 @@ import {
 import { restartVideo, startSession, stopSession } from '../../state/driveSession'
 import { headAngles, lookAhead } from '../../state/head'
 import { CENTER_DEG } from '../../state/servos'
-import { status } from '../../state/status'
+import { batteryState, status } from '../../state/status'
 import { listenToDriveKeys } from './driveKeys'
 import styles from './drive.module.css'
 
-const STATE_TEXT: Record<DriveState, string> = {
+/** While connected, the battery decides whether the car can drive. */
+const READY_TEXT: Record<BatteryState, string> = {
+  ok: 'Ready to drive',
+  low: 'Battery low: charge soon',
+  empty: 'Battery empty: motors blocked',
+}
+
+const STATE_TEXT: Record<Exclude<DriveState, 'ready'>, string> = {
   off: 'Not connected',
   connecting: 'Connecting…',
-  ready: 'Ready to drive',
   takenOver: 'Another device is driving',
 }
 
@@ -54,7 +60,9 @@ function StartCard() {
         <p class={styles.note}>
           {status.value?.battery?.present === false
             ? 'The motors need the battery: switch it on.'
-            : 'Takes over if another device is driving or watching the video.'}
+            : batteryState.value === 'empty'
+              ? 'The motors are blocked until the battery is charged. The camera still works.'
+              : 'Takes over if another device is driving or watching the video.'}
         </p>
       </Card>
     </div>
@@ -65,6 +73,8 @@ function Cockpit() {
   useEffect(listenToDriveKeys, [])
   const state = driveState.value
   const ready = state === 'ready'
+  const battery = batteryState.value
+  const batteryClass = !ready || battery === 'ok' ? '' : styles[battery]
   return (
     <div class={styles.cockpit}>
       <div class={styles.video}>
@@ -77,11 +87,12 @@ function Cockpit() {
         )}
       </div>
       <div class={styles.status}>
-        <p class={styles.state} role="status">
-          {STATE_TEXT[state]}
+        <p class={`${styles.state} ${batteryClass}`} role="status">
+          {ready ? READY_TEXT[battery] : STATE_TEXT[state]}
         </p>
         <AnswerTime />
-        <ErrorText name="Driving" text={driveError.value} />
+        {/* With an empty battery the line above says why the car refuses to drive. */}
+        {battery !== 'empty' && <ErrorText name="Driving" text={driveError.value} />}
         <ErrorText name="Video" text={cameraError.value} />
       </div>
       <div class={styles.speed} onPointerDown={giveUpFocusAfterDrag}>

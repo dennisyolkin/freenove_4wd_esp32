@@ -14,6 +14,7 @@
  *
  * Safety: every command has a duration; when it expires the motors stop by themselves.
  * A lost network request therefore can't leave the car driving away.
+ * An empty battery blocks the motors altogether, for every caller (see battery_monitor.h).
  */
 
 typedef enum {
@@ -33,6 +34,12 @@ esp_err_t motors_init(pca9685_handle_t pwm);
 
 /** False if motors_init() was not called or failed (e.g. PCA9685 missing). */
 bool motors_ready(void);
+
+/**
+ * Block the motors, stopping them at once, or allow them again. While blocked, commands that would
+ * move a wheel fail with ESP_ERR_NOT_ALLOWED; stopping still works.
+ */
+esp_err_t motors_set_blocked(bool blocked);
 
 /** Drive the left (M1, M2) and right (M3, M4) sides for `duration_ms`, then stop. */
 esp_err_t motors_set_sides(int left, int right, uint32_t duration_ms);

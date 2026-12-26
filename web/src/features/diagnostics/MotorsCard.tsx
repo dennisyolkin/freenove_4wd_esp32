@@ -13,7 +13,7 @@ import {
   type Direction,
   type MotorTarget,
 } from '../../state/motors'
-import { status } from '../../state/status'
+import { batteryState, status } from '../../state/status'
 import styles from './diagnostics.module.css'
 
 interface Side {
@@ -53,7 +53,9 @@ export function MotorsCard() {
       <p class={styles.note}>
         {battery?.present === false
           ? 'The motors need the battery: switch it on.'
-          : 'Runs while you hold a button. Lift the car first.'}
+          : batteryState.value === 'empty'
+            ? 'Blocked until the battery is charged.'
+            : 'Runs while you hold a button. Lift the car first.'}
       </p>
     </Card>
   )

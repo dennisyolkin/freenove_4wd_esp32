@@ -45,12 +45,27 @@ static bool parse_wheel(const cJSON *body, motor_id_t *wheel)
     return false;
 }
 
-/*
- * Validate the body and run the command. Returns NULL on success, or an error message
- * for a 400 response.
- */
-static const char *run_command(const cJSON *body)
+/* Turn the result of a motor command into an error message and HTTP status; NULL on success. */
+static const char *check_result(esp_err_t err, const char **status)
 {
+    if (err == ESP_OK) {
+        return NULL;
+    }
+    if (err == ESP_ERR_NOT_ALLOWED) {
+        *status = HTTPD_503;
+        return "battery empty, motors blocked";
+    }
+    *status = HTTPD_500;
+    return "motor command failed";
+}
+
+/*
+ * Validate the body and run the command. Returns NULL on success, or an error message;
+ * `*status` is then the HTTP status to send with it.
+ */
+static const char *run_command(const cJSON *body, const char **status)
+{
+    *status = HTTPD_400;
     bool valid = true;
     int duration_ms = MOTORS_DURATION_DEFAULT_MS;
     http_json_int(body, "duration_ms", 1, MOTORS_DURATION_MAX_MS, &duration_ms, &valid);
@@ -68,14 +83,14 @@ static const char *run_command(const cJSON *body)
     }
 
     if (has_left && has_right && !has_wheel && !has_speed) {
-        return motors_set_sides(left, right, duration_ms) == ESP_OK ? NULL : "motor command failed";
+        return check_result(motors_set_sides(left, right, duration_ms), status);
     }
     if (has_wheel && has_speed && !has_left && !has_right) {
         motor_id_t wheel;
         if (!parse_wheel(body, &wheel)) {
             return "wheel must be one of m1, m2, m3, m4";
         }
-        return motors_set_wheel(wheel, speed, duration_ms) == ESP_OK ? NULL : "motor command failed";
+        return check_result(motors_set_wheel(wheel, speed, duration_ms), status);
     }
     return "expected {\"left\", \"right\"} or {\"wheel\", \"speed\"}";
 }
@@ -90,12 +105,13 @@ static esp_err_t handle_post_motors(httpd_req_t *req)
     if (http_read_json(req, &body) != ESP_OK) {
         return ESP_OK; /* error response already sent */
     }
-    const char *error = run_command(body);
+    const char *status;
+    const char *error = run_command(body, &status);
     cJSON_Delete(body);
 
     if (error) {
         ESP_LOGW(TAG, "Rejected: %s", error);
-        return http_send_error(req, HTTPD_400, error);
+        return http_send_error(req, status, error);
     }
     return send_state(req);
 }

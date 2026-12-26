@@ -18,6 +18,7 @@
 #include "board.h"
 #include "hardware/adc1.h"
 #include "hardware/battery.h"
+#include "hardware/battery_monitor.h"
 #include "hardware/buzzer.h"
 #include "hardware/camera.h"
 #include "hardware/i2c_bus.h"
@@ -150,5 +151,9 @@ void app_main(void)
 
     init_nvs();
     start_hardware();
+    /* Not in start_hardware(), which gives up early if the I2C bus fails. */
+    if (battery_monitor_start() != ESP_OK) {
+        ESP_LOGE(TAG, "Battery protection unavailable");
+    }
     start_networking();
 }

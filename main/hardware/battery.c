@@ -28,8 +28,9 @@ static const soc_point_t SOC_TABLE[] = {
 static bool s_ready;
 static adc_channel_t s_channel;
 
-static int percent_from_cell_mv(int cell_mv)
+int battery_percent(int voltage_mv)
 {
+    const int cell_mv = voltage_mv / BOARD_BATTERY_CELLS;
     if (cell_mv <= SOC_TABLE[0].cell_mv) {
         return 0;
     }
@@ -54,7 +55,7 @@ esp_err_t battery_init(void)
     battery_reading_t reading;
     if (battery_read(&reading) == ESP_OK) {
         if (reading.present) {
-            ESP_LOGI(TAG, "%d mV (~%d %%)", reading.voltage_mv, reading.percent);
+            ESP_LOGI(TAG, "%d mV (~%d %%)", reading.voltage_mv, battery_percent(reading.voltage_mv));
         } else {
             ESP_LOGW(TAG, "Not connected (%d mV): switched off or USB power only", reading.voltage_mv);
         }
@@ -80,6 +81,5 @@ esp_err_t battery_read(battery_reading_t *out)
 
     out->voltage_mv = pin_mv * BOARD_BATTERY_DIVIDER_X1000 / 1000;
     out->present = out->voltage_mv >= BOARD_BATTERY_PRESENT_MIN_MV;
-    out->percent = out->present ? percent_from_cell_mv(out->voltage_mv / BOARD_BATTERY_CELLS) : 0;
     return ESP_OK;
 }
