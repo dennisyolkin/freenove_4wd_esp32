@@ -40,7 +40,7 @@
  * Calibrate with a multimeter: new = old * multimeter_mv / reported_mv.
  */
 #define BOARD_BATTERY_GPIO              32
-#define BOARD_BATTERY_DIVIDER_X1000     4000
+#define BOARD_BATTERY_DIVIDER_X1000     3974    /* nominally 4000; calibrated at 8.44 V */
 #define BOARD_BATTERY_CELLS             2
 #define BOARD_BATTERY_PRESENT_MIN_MV    3000    /* below this: switched off / USB power only */
 
