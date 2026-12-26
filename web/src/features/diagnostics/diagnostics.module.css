@@ -174,3 +174,22 @@
 .led {
   padding: 0;
 }
+
+/* The upright picture is 480 x 640; reserving its place keeps the page from jumping. */
+.camera {
+  aspect-ratio: 3 / 4;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.camera canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.oldPicture {
+  opacity: 0.4;
+}

@@ -39,11 +39,11 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [ ] **Web UI** — works on desktop and phone browsers
   - [x] App shell: tabs, status bar (link, Wi-Fi, battery), emergency stop, offline banner
   - [x] System tab: firmware, memory, network and hardware details, I²C scan
-  - [ ] Diagnostics tab: a card per component
+  - [x] Diagnostics tab: a card per component
     - [x] Sensors: distance, line, light, IR remote, battery
     - [x] Motors (hold to run) and servos
     - [x] Buzzer, RGB LEDs, LED matrix
-    - [ ] Camera
+    - [x] Camera: snapshot and live stream
   - [ ] Drive tab (live camera + controls), Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
@@ -256,7 +256,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~21 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~23 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -300,6 +300,13 @@ ready for the next one. The sliders show the angle last sent, since servos don't
 command carries all 12 colours and the brightness, so skipping outdated ones loses nothing.
 *Buzzer* plays three beeps and a melody; the emergency stop silences it. *LED matrix* normally says
 "Not connected" (the car answers 503) and offers test pictures when it is plugged in at startup.
+
+*Camera*: a snapshot or the live stream, only on request. A snapshot from a stopped camera keeps
+the web server busy for ~1 s, and an emergency stop would have to wait that long; the stream
+doesn't, since it has its own task in the car. The page reads the MJPEG stream itself instead of
+handing it to an `<img>`, which would keep showing the last picture when the stream ends: so it
+can show the picture rate and tell when the stream stalls or another viewer takes it over. The
+stream stops when the tab is left and pauses while the page is hidden.
 
 **System tab.** What the car is running and on what hardware:
 
@@ -363,7 +370,7 @@ over IPv4; without that, every request resolved `minicar.local` through mDNS aga
 | `POST` | `/api/leds/off` | Switch all LEDs off |
 | `GET` | `/api/camera` | Camera sensor, whether it is running / streaming, resolution, JPEG quality, orientation |
 | `GET` | `/api/camera.jpg` | One fresh 640×480 JPEG frame (starts the camera if it is stopped) |
-| `GET` | `/api/camera/stream` | Live MJPEG stream, one viewer at a time (a new one takes over) |
+| `GET` | `/api/camera/stream` | Live MJPEG stream, one viewer at a time (a new one takes over); `?format=raw` for `fetch()` |
 
 ```bash
 curl http://minicar.local/api/status
@@ -543,7 +550,9 @@ curl -o frame.jpg http://minicar.local/api/camera.jpg
 **Live stream.** `http://minicar.local/api/camera/stream` plays in a browser tab or an
 `<img src="/api/camera/stream">`. It is MJPEG: one HTTP response that never ends
 (`Content-Type: multipart/x-mixed-replace`), made of complete JPEGs separated by a boundary
-line; the browser replaces the picture with each one. It runs at **~9 fps** at 640×480
+line; the browser replaces the picture with each one. With `?format=raw` the same bytes are sent as
+`application/octet-stream`: the web UI reads the stream with `fetch()`, which fails in Safari (so on
+every iPhone) for the multipart type. It runs at **~9 fps** at 640×480
 (10–20 KB per frame, ~130–200 KB/s, depending on the scene).
 
 The web server has a single task, and a handler that streams forever would block every other
@@ -570,7 +579,7 @@ gets stuck behind its own dead connection. While streaming, motor and sensor req
 
 The camera sits sideways on the head: the picture must be turned **90° clockwise** to be upright
 (it is then 480×640 and not mirrored). The sensor itself can only flip and mirror, so the web UI
-will do the rotation. `BOARD_CAMERA_VFLIP` / `HMIRROR` in `board.h` are verified for this mounting.
+does the rotation. `BOARD_CAMERA_VFLIP` / `HMIRROR` in `board.h` are verified for this mounting.
 
 ### IR remote
 

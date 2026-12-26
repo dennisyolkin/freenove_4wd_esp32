@@ -1,6 +1,7 @@
 #include "api/api_camera_stream.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "esp_check.h"
 #include "esp_log.h"
@@ -25,6 +26,9 @@
  *   <JPEG bytes>
  *   --frame
  *   ...
+ *
+ * With ?format=raw the same bytes are labelled application/octet-stream, for pages that read the
+ * stream with fetch(): Safari handles multipart/x-mixed-replace itself and fails the fetch.
  *
  * The response body goes out with chunked transfer encoding (httpd_resp_send_chunk), since its
  * length is unknown.
@@ -55,10 +59,21 @@ static void finish(httpd_req_t *req)
     httpd_resp_send_chunk(req, NULL, 0);
 }
 
+/* True for /api/camera/stream?format=raw */
+static bool wants_raw(httpd_req_t *req)
+{
+    char query[32];
+    char format[8];
+    return httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+           httpd_query_key_value(query, "format", format, sizeof(format)) == ESP_OK &&
+           strcmp(format, "raw") == 0;
+}
+
 /* Sends frames until the client goes away, a newer viewer arrives or the camera fails. */
 static void stream(httpd_req_t *req)
 {
-    httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=" BOUNDARY);
+    httpd_resp_set_type(req, wants_raw(req) ? "application/octet-stream"
+                                            : "multipart/x-mixed-replace;boundary=" BOUNDARY);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
 
     const int64_t start_us = esp_timer_get_time();

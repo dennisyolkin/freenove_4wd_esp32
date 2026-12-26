@@ -3,6 +3,7 @@ import { CardGrid } from '../../components/Card'
 import { startSensorPolling, stopSensorPolling } from '../../state/sensors'
 import { BatteryCard } from './BatteryCard'
 import { BuzzerCard } from './BuzzerCard'
+import { CameraCard } from './CameraCard'
 import { DistanceCard } from './DistanceCard'
 import { IrCard } from './IrCard'
 import { LedsCard } from './LedsCard'
@@ -38,6 +39,10 @@ export function DiagnosticsTab() {
         <LedsCard />
         <BuzzerCard />
         <MatrixCard />
+      </CardGrid>
+      <h2 class={styles.group}>Camera</h2>
+      <CardGrid>
+        <CameraCard />
       </CardGrid>
     </>
   )
