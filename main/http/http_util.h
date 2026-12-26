@@ -36,3 +36,9 @@ bool http_json_to_int(const cJSON *item, int min, int max, int *value);
  * present but not an integer within [min, max].
  */
 bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *value, bool *valid);
+
+/**
+ * True if the request comes from the car's own page, or from a program that isn't a browser.
+ * Browsers name the website that made a request in the Origin header; ours matches Host.
+ */
+bool http_is_same_origin(httpd_req_t *req);

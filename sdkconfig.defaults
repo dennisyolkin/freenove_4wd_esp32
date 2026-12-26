@@ -22,3 +22,9 @@ CONFIG_SPIRAM_USE_MALLOC=y
 
 # Camera control bus (SCCB) on the second I2C controller; port 0 is the main I2C bus.
 CONFIG_SCCB_HARDWARE_I2C_PORT1=y
+
+# WebSocket support in the web server (/api/drive). The callbacks run before the handshake (to
+# refuse other websites) and after it (to register the new driver).
+CONFIG_HTTPD_WS_SUPPORT=y
+CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
+CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y

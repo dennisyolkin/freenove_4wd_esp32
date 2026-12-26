@@ -7,6 +7,7 @@
 #include "api/api_buzzer.h"
 #include "api/api_camera.h"
 #include "api/api_distance.h"
+#include "api/api_drive.h"
 #include "api/api_ir.h"
 #include "api/api_leds.h"
 #include "api/api_light.h"
@@ -33,6 +34,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(api_system_register(server), TAG, "register /api/system");
     ESP_RETURN_ON_ERROR(api_i2c_register(server), TAG, "register /api/i2c");
     ESP_RETURN_ON_ERROR(api_motors_register(server), TAG, "register /api/motors");
+    ESP_RETURN_ON_ERROR(api_drive_register(server), TAG, "register /api/drive");
     ESP_RETURN_ON_ERROR(api_servos_register(server), TAG, "register /api/servos");
     ESP_RETURN_ON_ERROR(api_line_register(server), TAG, "register /api/line");
     ESP_RETURN_ON_ERROR(api_matrix_register(server), TAG, "register /api/matrix");

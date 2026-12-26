@@ -38,6 +38,15 @@ export interface MotorsState {
   wheels: [number, number, number, number]
 }
 
+/** Message to the WebSocket /api/drive: speed of each side, percent -100..100. */
+export interface DriveCommand {
+  left: number
+  right: number
+}
+
+/** The car's answer to each message: the commanded speeds, or why it refused. */
+export type DriveAnswer = DriveCommand | { error: string }
+
 export type ServoName = 'pan' | 'tilt'
 
 /** One servo in GET/POST /api/servos. `angle` is the last commanded angle (servos don't report back). */

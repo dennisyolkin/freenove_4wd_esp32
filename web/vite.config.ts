@@ -45,6 +45,9 @@ export default defineConfig({
       '/api': {
         target: carUrl,
         changeOrigin: true,
+        // Forward the drive WebSocket too, and name the car as its origin: it refuses other sites.
+        ws: true,
+        rewriteWsOrigin: true,
         // Reuse one connection (keepAlive) over IPv4 (family 4). Otherwise every request resolves
         // minicar.local again via mDNS and tries its IPv6 link-local address first, which adds
         // ~0.5 s per request and makes the UI's link indicator meaningless.

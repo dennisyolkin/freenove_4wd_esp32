@@ -1,0 +1,45 @@
+.tab {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.state {
+  margin: 0 0 var(--space-3);
+  text-align: center;
+}
+
+.takeBack {
+  display: block;
+  margin: 0 auto var(--space-3);
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  text-align: center;
+}
+
+.readings dt {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.readings dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums; /* digits don't jump sideways as they change */
+}
+
+.error {
+  margin: var(--space-2) 0;
+  color: var(--color-error);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

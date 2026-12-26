@@ -45,6 +45,8 @@ See `README.md` for the hardware list and roadmap.
   bootloader app rollback is enabled. When OTA is implemented, the app must call
   `esp_ota_mark_app_valid_cancel_rollback()` once it is healthy.
 - **Car API:** REST (`/api/...`) for one-off actions, WebSocket for live control and telemetry.
+  Live control goes through `/api/drive` (`main/api/api_drive.c`, `web/src/state/drive.ts`): one driver at a
+  time, commands expire after 500 ms, and connections from other websites are refused.
 
 ## Build
 

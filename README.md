@@ -44,7 +44,12 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Motors (hold to run) and servos
     - [x] Buzzer, RGB LEDs, LED matrix
     - [x] Camera: snapshot and live stream
-  - [ ] Drive tab (live camera + controls), Behaviours tab
+  - [ ] Drive tab
+    - [x] Driving: WebSocket, joystick, keyboard, speed limit
+    - [ ] Live video, phone landscape layout, default tab
+    - [ ] Pan and tilt while driving
+    - [ ] Live distance and battery, horn, lights
+  - [ ] Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
@@ -163,6 +168,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │       ├── api_system.c/.h   # GET /api/system
 │       ├── api_i2c.c/.h      # GET /api/i2c
 │       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
+│       ├── api_drive.c/.h    # WebSocket /api/drive: live driving
 │       ├── api_servos.c/.h   # GET/POST /api/servos
 │       ├── api_line.c/.h     # GET /api/line
 │       ├── api_matrix.c/.h   # GET/POST /api/matrix
@@ -188,10 +194,10 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   └── src/
 │       ├── main.tsx      # Entry point
 │       ├── app/          # Shell: App.tsx (layout), router.ts (tab in the URL), tabs.ts (tab list)
-│       ├── features/     # One folder per tab: diagnostics/, system/
-│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, HoldButton, Slider, icons (each with a CSS module)
-│       ├── api/          # Typed API client + JSON types (mirror main/api/api_*.c)
-│       ├── state/        # Signals: status, sensors, one file per actuator, link quality, emergency stop, polling helper
+│       ├── features/     # One folder per tab: drive/, diagnostics/, system/
+│       ├── components/   # Shared UI: StatusBar, TabBar, StopButton, Card, HoldButton, Joystick, Slider, icons (each with a CSS module)
+│       ├── api/          # Typed API client, drive WebSocket, MJPEG reader + JSON types (mirror main/api/api_*.c)
+│       ├── state/        # Signals: status, driving, sensors, one file per actuator, link quality, emergency stop, polling helper
 │       ├── styles/       # Global styles and theme variables (light/dark)
 │       └── utils/        # Formatting helpers
 ├── README.md
@@ -256,7 +262,7 @@ stay in the generated `sdkconfig`.
 
 The UI in [`web/`](web/) is a Vite + Preact + TypeScript app. `idf.py build` builds it automatically:
 `npm ci` runs when `package-lock.json` changes, and `tsc` + `vite build` run when a file in `web/`
-changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~23 KB and embedded
+changes. The result is a single `index.html` (JS and CSS inlined), gzipped to ~25 KB and embedded
 into the firmware, where it is served at `/`.
 
 **Layout.** One app for desktop and phone: on screens 720 px and wider the tabs sit at the top
@@ -271,10 +277,25 @@ in the URL (`#/system`), so reload, the back button and bookmarks keep it.
 | Link dot + ms | Measured by the browser from the `/api/status` polls (every 2 s): green = the last polls answered, median round-trip under 400 ms; amber = a failure among the last 10 polls, or slower; red = 2 failures in a row (with a 3 s timeout, ~8 s after the car disappears) |
 | Wi-Fi bars | The car's RSSI: how well the *car hears the router*. The weak direction is the other one (the car transmits at only 8 dBm), which only the link dot shows |
 | Battery | Voltage and estimated percent; amber at 20 % or below, red at 10 % or below; "USB" without a battery. The estimate drops while the motors draw current |
-| Stop | Emergency stop: motors and buzzer off, one tap, no confirmation; **Esc** does the same on a keyboard. Also ends a held motor button |
+| Stop | Emergency stop: motors and buzzer off, one tap, no confirmation; **Esc** does the same on a keyboard. Also ends a held motor button and driving |
 
 An idle car answers in ~110 ms (up to ~380 ms), slower than a busy one (~50 ms): Wi-Fi power
 save makes it sleep between the router's beacons when there is no traffic.
+
+**Drive tab.** The car drives while the joystick, W A S D or an arrow key is held, and stops when it
+is released. The speed limit applies to both. Left and right always turn the nose that way, also in
+reverse; the page turns the joystick position into the speed of each side (`toSpeeds()` in
+`state/drive.ts`), so the steering can be tuned without flashing.
+
+Commands go over a [WebSocket](#driving-over-a-websocket). The page repeats the current command every
+100 ms, but only after the car answered the previous one, so old commands can't pile up on a slow
+link. A stop is sent at once. If the connection breaks, the car stops within 0.5 s and the page
+reconnects by itself. After any interruption (broken connection, emergency stop, another window in
+front) the control must be released before the car drives again.
+
+Opening the tab takes control from any other page, stopping the car first; the other page says
+"Another device is driving" and can take control back. A page that reconnects after a broken
+connection also takes control.
 
 **Diagnostics tab.** One card per component, to check that it works. The sensors are live and
 read-only: distance, line sensor, light balance, last IR key and battery. A sensor that can't be
@@ -355,6 +376,7 @@ over IPv4; without that, every request resolved `minicar.local` through mDNS aga
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found` and `optional`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
+| WebSocket | `/api/drive` | Live driving, one driver at a time (see below) |
 | `GET` | `/api/servos` | Servo names, limits and last commanded angles |
 | `POST` | `/api/servos` | Move a servo: `{"servo":"pan","angle":45}` |
 | `GET` | `/api/line` | Line sensor: `{"left":false,"middle":true,"right":false}` |
@@ -415,6 +437,27 @@ curl -X POST http://minicar.local/api/motors/stop
 
 M1 is the front left wheel, M2 rear left, M3 front right and M4 rear right. A motor that turns the wrong way is fixed with its
 `BOARD_MOTOR_Mx_DIRECTION` in `main/board.h`. The motors need the battery switched on.
+
+### Driving over a WebSocket
+
+`/api/drive` is a WebSocket: one connection that stays open and keeps messages in order, so a stop
+can't be overtaken by an older command, as could happen with separate requests. Each message gets
+one answer, in order:
+
+| Message | Answer |
+|---|---|
+| `{"left":40,"right":40}` | `{"left":40,"right":40}`. The command expires after 500 ms unless it is repeated |
+| `{}` | The current speeds; just checks the connection |
+| Anything else | `{"error":"<message>"}` |
+
+While a driver is connected, Wi-Fi power save is off. With it, answers took up to 0.5 s and some
+commands arrived after the previous one had expired, so the car would have stuttered.
+
+A new connection takes over: the car stops, the old connection gets `{"taken_over":true}`, and its
+messages are ignored from then on. The car also stops when the driver's connection closes.
+
+Browsers let any website open a WebSocket to a device in the home network, so the car compares the
+`Origin` header (the site that connects) with its own address and answers 403 to other sites.
 
 ### Servos
 

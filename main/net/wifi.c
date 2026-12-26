@@ -196,3 +196,8 @@ esp_err_t wifi_get_info(wifi_info_t *info)
     info->ip = ip_info.ip;
     return ESP_OK;
 }
+
+esp_err_t wifi_set_low_latency(bool enabled)
+{
+    return esp_wifi_set_ps(enabled ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM);
+}

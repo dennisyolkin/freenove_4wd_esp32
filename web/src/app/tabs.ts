@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact'
-import { ChipIcon, PulseIcon } from '../components/icons'
+import { ChipIcon, PulseIcon, SteeringIcon } from '../components/icons'
 import { DiagnosticsTab } from '../features/diagnostics/DiagnosticsTab'
+import { DriveTab } from '../features/drive/DriveTab'
 import { SystemTab } from '../features/system/SystemTab'
 
 /*
@@ -8,7 +9,7 @@ import { SystemTab } from '../features/system/SystemTab'
  * the tab bar, the router and the page title all read this list.
  */
 
-export type TabId = 'diagnostics' | 'system'
+export type TabId = 'drive' | 'diagnostics' | 'system'
 
 export interface Tab {
   id: TabId
@@ -18,6 +19,7 @@ export interface Tab {
 }
 
 export const TABS: readonly Tab[] = [
+  { id: 'drive', label: 'Drive', Icon: SteeringIcon, Component: DriveTab },
   { id: 'diagnostics', label: 'Diagnostics', Icon: PulseIcon, Component: DiagnosticsTab },
   { id: 'system', label: 'System', Icon: ChipIcon, Component: SystemTab },
 ]

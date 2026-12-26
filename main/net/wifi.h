@@ -33,3 +33,11 @@ typedef struct {
 
 /** Fill `info` with the current connection state. Fields other than `connected` are only valid when connected. */
 esp_err_t wifi_get_info(wifi_info_t *info);
+
+/**
+ * Answer quickly (true) or save power (false, the default).
+ *
+ * In power save the radio sleeps between the router's beacons whenever there is little traffic, so
+ * a message to the car may wait several hundred ms. Without it the radio always listens.
+ */
+esp_err_t wifi_set_low_latency(bool enabled);

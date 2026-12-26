@@ -1,6 +1,8 @@
 #include "http/http_util.h"
 
 #include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 
 #include "esp_log.h"
 
@@ -122,4 +124,19 @@ bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *va
         *valid = false;
     }
     return true;
+}
+
+bool http_is_same_origin(httpd_req_t *req)
+{
+    if (httpd_req_get_hdr_value_len(req, "Origin") == 0) {
+        return true;
+    }
+    char origin[80]; /* "http://minicar.local"; longer ones can't be ours */
+    char host[80];
+    if (httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin)) != ESP_OK ||
+        httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK) {
+        return false;
+    }
+    const char *scheme_end = strstr(origin, "://");
+    return scheme_end && strcasecmp(scheme_end + 3, host) == 0;
 }

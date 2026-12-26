@@ -75,6 +75,17 @@ export function StopIcon(props: IconProps) {
   )
 }
 
+/** Steering wheel: driving. */
+export function SteeringIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M2.8 10.5l6.7 1M21.2 10.5l-6.7 1M12 14.5v7" />
+    </Svg>
+  )
+}
+
 /** Pulse line: diagnostics. */
 export function PulseIcon(props: IconProps) {
   return (
