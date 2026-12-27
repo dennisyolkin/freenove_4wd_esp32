@@ -19,7 +19,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
 - [x] **Connectivity** — Wi-Fi connection, HTTP server, basic web page
   - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
   - [x] HTTP server + `/api/status`
-  - [x] Commands from other websites refused
+  - [x] Requests from other websites refused
   - [x] Crash dumps in flash (`/api/crash`)
   - [x] Web app skeleton, built and embedded by CMake
 - [ ] **Hardware drivers**
@@ -448,13 +448,20 @@ voltage table; the voltage drops a little while the motors run. `state` is `ok`,
 (see [Low-battery protection](#low-battery-protection)). To calibrate, measure the battery with a multimeter and adjust
 `BOARD_BATTERY_DIVIDER_X1000` in `main/board.h`: new = old × multimeter_mv / reported_mv.
 
-### Commands from other websites
+### Requests from other websites
 
 Browsers let any website send a POST request or open a WebSocket to a device in the home network
 (cross-site request forgery). They do name the website in the `Origin` header, so the car compares it
 with its own address (`Host`) and answers 403 if they differ. This covers `/api/drive` and every
 POST: register new commands with `http_register_command()` (`main/http/http_util.h`). Programs such
 as `curl` send no `Origin` and keep working.
+
+A website can also let its own name point to the car's address (DNS rebinding). The browser then takes
+the car for a part of that website: `Origin` and `Host` match, and the website could even read the
+answers, camera included. So every address answers only if `Host` is `minicar.local`, `minicar` (the
+configured hostname) or an IP address, and with 403 otherwise: register addresses that only read with
+`http_register_get()`. If your router gives the car another name, add it to `is_own_host()` in
+`main/http/http_util.c`.
 
 This isn't a login: any device on the same Wi-Fi can still control the car.
 
@@ -556,7 +563,7 @@ reading). One message can carry several commands. An invalid message changes not
 A new connection takes over: the car stops, the old connection gets `{"taken_over":true}`, and its
 messages are ignored from then on. The car and the horn also stop when the driver's connection closes.
 
-Connections from other websites are [refused](#commands-from-other-websites).
+Connections from other websites are [refused](#requests-from-other-websites).
 
 ### Servos
 

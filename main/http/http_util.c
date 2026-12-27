@@ -5,6 +5,8 @@
 #include <strings.h>
 
 #include "esp_log.h"
+#include "lwip/sockets.h" /* inet_pton() */
+#include "sdkconfig.h"
 
 static const char *TAG = "http_util";
 
@@ -141,7 +143,52 @@ bool http_is_same_origin(httpd_req_t *req)
     return scheme_end && strcasecmp(scheme_end + 3, host) == 0;
 }
 
+/* `host` is a Host header: a name or an IP address, maybe with a port. */
+static bool is_own_host(const char *host)
+{
+    if (host[0] == '[') {
+        return true; /* an IPv6 address: names can't contain brackets */
+    }
+    char name[64];
+    const size_t len = strcspn(host, ":"); /* without the port */
+    if (len >= sizeof(name)) {
+        return false;
+    }
+    memcpy(name, host, len);
+    name[len] = '\0';
+
+    struct in_addr address;
+    return strcasecmp(name, CONFIG_MINICAR_HOSTNAME ".local") == 0 ||
+           strcasecmp(name, CONFIG_MINICAR_HOSTNAME) == 0 ||
+           inet_pton(AF_INET, name, &address) == 1;
+}
+
+bool http_is_own_host(httpd_req_t *req)
+{
+    if (httpd_req_get_hdr_value_len(req, "Host") == 0) {
+        return true;
+    }
+    char host[80];
+    return httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) == ESP_OK && is_own_host(host);
+}
+
 typedef esp_err_t (*handler_t)(httpd_req_t *req);
+
+static esp_err_t refuse_host(httpd_req_t *req)
+{
+    ESP_LOGW(TAG, "Refused %s: not addressed to this car", req->uri);
+    return http_send_error(req, "403 Forbidden",
+                           "use http://" CONFIG_MINICAR_HOSTNAME ".local or the car's IP address");
+}
+
+static esp_err_t run_get(httpd_req_t *req)
+{
+    if (!http_is_own_host(req)) {
+        return refuse_host(req);
+    }
+    handler_t handler = (handler_t)req->user_ctx;
+    return handler(req);
+}
 
 /*
  * Browsers send a POST to any address a website asks for, this car included; they only hide the
@@ -149,6 +196,9 @@ typedef esp_err_t (*handler_t)(httpd_req_t *req);
  */
 static esp_err_t run_command(httpd_req_t *req)
 {
+    if (!http_is_own_host(req)) {
+        return refuse_host(req);
+    }
     if (!http_is_same_origin(req)) {
         ESP_LOGW(TAG, "Refused %s from another website", req->uri);
         return http_send_error(req, "403 Forbidden", "only the car's own page may send commands");
@@ -157,13 +207,24 @@ static esp_err_t run_command(httpd_req_t *req)
     return handler(req);
 }
 
-esp_err_t http_register_command(httpd_handle_t server, const char *uri, handler_t handler)
+static esp_err_t register_route(httpd_handle_t server, const char *uri, httpd_method_t method,
+                                handler_t run, handler_t handler)
 {
     const httpd_uri_t route = {
         .uri = uri,
-        .method = HTTP_POST,
-        .handler = run_command,
+        .method = method,
+        .handler = run,
         .user_ctx = (void *)handler,
     };
     return httpd_register_uri_handler(server, &route); /* copies the route */
+}
+
+esp_err_t http_register_get(httpd_handle_t server, const char *uri, handler_t handler)
+{
+    return register_route(server, uri, HTTP_GET, run_get, handler);
+}
+
+esp_err_t http_register_command(httpd_handle_t server, const char *uri, handler_t handler)
+{
+    return register_route(server, uri, HTTP_POST, run_command, handler);
 }

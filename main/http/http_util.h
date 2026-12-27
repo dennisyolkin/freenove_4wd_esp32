@@ -44,8 +44,26 @@ bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *va
 bool http_is_same_origin(httpd_req_t *req);
 
 /**
+ * True if the request is addressed to the car's own name or an IP address (Host header).
+ *
+ * http_is_same_origin() alone can be tricked by DNS rebinding: a website lets its own name point to
+ * the car's address, so that the browser takes the car for a part of the website. Origin and Host
+ * then match, but both hold the website's name.
+ */
+bool http_is_own_host(httpd_req_t *req);
+
+/**
+ * Register `handler` for GET requests to `uri`, which must not change anything: other websites can
+ * cause them. Requests addressed to another name get a 403 (see http_is_own_host()).
+ * The handler must not use `req->user_ctx`.
+ */
+esp_err_t http_register_get(httpd_handle_t server, const char *uri,
+                            esp_err_t (*handler)(httpd_req_t *req));
+
+/**
  * Register `handler` for POST requests to `uri`. Use this for everything that makes the car do
- * something: requests from other websites get a 403 and never reach the handler.
+ * something: requests from other websites, or addressed to another name, get a 403 and never reach
+ * the handler.
  * The handler must not use `req->user_ctx`.
  */
 esp_err_t http_register_command(httpd_handle_t server, const char *uri,

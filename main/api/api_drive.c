@@ -228,11 +228,12 @@ static void dismiss_driver(httpd_handle_t server)
 /*
  * Browsers let any website open a WebSocket to any address, including this car, but they always
  * say which site it was in the Origin header. Accept only the car's own page. (Other programs may
- * send no Origin; they aren't what this protects against.)
+ * send no Origin; they aren't what this protects against.) Host is checked for the same reason as in
+ * every other request, see http_is_own_host().
  */
 static esp_err_t before_handshake(httpd_req_t *req)
 {
-    if (http_is_same_origin(req)) {
+    if (http_is_own_host(req) && http_is_same_origin(req)) {
         return ESP_OK;
     }
     ESP_LOGW(TAG, "Refused a connection from another website");

@@ -171,6 +171,5 @@ esp_err_t api_camera_stream_register(httpd_handle_t server)
     ESP_RETURN_ON_FALSE(xTaskCreate(stream_task, "cam_stream", STREAM_STACK, NULL, STREAM_PRIORITY, NULL) == pdPASS,
                         ESP_ERR_NO_MEM, TAG, "task");
 
-    static const httpd_uri_t uri = { .uri = "/api/camera/stream", .method = HTTP_GET, .handler = handle_stream };
-    return httpd_register_uri_handler(server, &uri);
+    return http_register_get(server, "/api/camera/stream", handle_stream);
 }

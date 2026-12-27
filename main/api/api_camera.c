@@ -58,11 +58,7 @@ static esp_err_t handle_snapshot(httpd_req_t *req)
 
 esp_err_t api_camera_register(httpd_handle_t server)
 {
-    static const httpd_uri_t info = { .uri = "/api/camera", .method = HTTP_GET, .handler = handle_info };
-    static const httpd_uri_t snapshot = {
-        .uri = "/api/camera.jpg", .method = HTTP_GET, .handler = handle_snapshot
-    };
-    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &info), TAG, "register /api/camera");
-    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &snapshot), TAG, "register /api/camera.jpg");
+    ESP_RETURN_ON_ERROR(http_register_get(server, "/api/camera", handle_info), TAG, "register /api/camera");
+    ESP_RETURN_ON_ERROR(http_register_get(server, "/api/camera.jpg", handle_snapshot), TAG, "register /api/camera.jpg");
     return api_camera_stream_register(server);
 }

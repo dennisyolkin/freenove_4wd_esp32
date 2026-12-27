@@ -44,6 +44,5 @@ static esp_err_t handle_get(httpd_req_t *req)
 
 esp_err_t api_ir_register(httpd_handle_t server)
 {
-    static const httpd_uri_t route = { .uri = "/api/ir", .method = HTTP_GET, .handler = handle_get };
-    return httpd_register_uri_handler(server, &route);
+    return http_register_get(server, "/api/ir", handle_get);
 }

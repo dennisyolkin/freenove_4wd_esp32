@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "http/http_util.h"
+
 /*
  * The build embeds web/dist/index.html.gz into flash (see target_add_binary_data in
  * CMakeLists.txt). The linker exposes its bounds as these symbols; the names are derived
@@ -24,10 +26,5 @@ static esp_err_t handle_index(httpd_req_t *req)
 
 esp_err_t web_ui_register(httpd_handle_t server)
 {
-    static const httpd_uri_t route = {
-        .uri = "/",
-        .method = HTTP_GET,
-        .handler = handle_index,
-    };
-    return httpd_register_uri_handler(server, &route);
+    return http_register_get(server, "/", handle_index);
 }

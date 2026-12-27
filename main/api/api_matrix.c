@@ -127,8 +127,7 @@ static esp_err_t handle_post(httpd_req_t *req)
 
 esp_err_t api_matrix_register(httpd_handle_t server)
 {
-    static const httpd_uri_t get_route = { .uri = "/api/matrix", .method = HTTP_GET, .handler = handle_get };
-    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &get_route),
+    ESP_RETURN_ON_ERROR(http_register_get(server, "/api/matrix", handle_get),
                         TAG, "register /api/matrix");
     ESP_RETURN_ON_ERROR(http_register_command(server, "/api/matrix", handle_post),
                         TAG, "register /api/matrix");
