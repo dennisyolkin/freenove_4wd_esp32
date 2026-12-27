@@ -36,6 +36,12 @@ bool buzzer_ready(void);
  */
 esp_err_t buzzer_play(const buzzer_note_t *notes, size_t count);
 
+/**
+ * Sound one tone for `duration_ms`, replacing whatever is playing. Calling it again with the same
+ * tone before it ends only extends it, without a gap. For a horn that sounds while a button is held.
+ */
+esp_err_t buzzer_hold(uint16_t freq_hz, uint16_t duration_ms);
+
 /** Stop playing immediately. */
 esp_err_t buzzer_stop(void);
 

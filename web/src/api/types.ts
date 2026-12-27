@@ -50,8 +50,8 @@ export interface HeadAngles {
   tilt: number
 }
 
-/** Message to the WebSocket /api/drive: drive, turn the head, both, or nothing (`{}`). */
-export type DriveCommand = Partial<WheelSpeeds & HeadAngles>
+/** Message to the WebSocket /api/drive: drive, turn the head, sound the horn, or nothing (`{}`). */
+export type DriveCommand = Partial<WheelSpeeds & HeadAngles & { horn: boolean }>
 
 /** What was commanded last, and the distance measured where the head points. */
 export interface DriveStatus extends WheelSpeeds, HeadAngles {

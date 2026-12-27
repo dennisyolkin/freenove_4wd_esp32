@@ -9,8 +9,9 @@
  * The page sends small JSON messages, and the car answers each one, in order:
  *   {"left": -100..100, "right": -100..100}   drive; expires after 500 ms unless repeated
  *   {"pan": 0..180, "tilt": 80..180}          turn the head (either one or both); doesn't expire
+ *   {"horn": true}                            sound the horn; expires like driving. false ends it
  *   {}                                        no command, just checks the connection
- * One message can carry both commands.
+ * One message can carry several commands.
  * Answers: {"left": 40, "right": 40, "pan": 90, "tilt": 90}, or {"error": "<message>"}.
  *
  * One driver at a time: a new connection takes over. The old one gets {"taken_over": true}, should

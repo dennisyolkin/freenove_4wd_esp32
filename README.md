@@ -51,7 +51,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Live video, phone landscape layout, default tab
     - [x] Pan and tilt while driving
     - [x] Live distance and battery
-    - [ ] Horn and lights
+    - [x] Horn and lights
   - [ ] Behaviours tab
 - [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
@@ -310,6 +310,11 @@ points, not the camera. Above it is the measured distance in that direction, amb
 red below 20 cm. "No echo" doesn't mean that the way is clear: soft or steeply angled surfaces may not
 reflect the sound. Emergency stop and broken connections also stop the head where it is.
 
+The horn sounds while its button or H is held. It goes over the same connection and expires like a
+drive command, so it can't get stuck when the connection breaks. *Lights* or L switches the RGB LEDs
+on, white at the front and red at the rear (`state/lights.ts`); *Stop driving* switches them off
+again. The horn's pitch is `HORN_HZ` in `main/api/api_drive.c`.
+
 If only the video fails, the picture is dimmed and marked, and the car can still be driven. The tab
 fits the screen without scrolling: picture above the controls on an upright phone, between the
 joysticks on a phone held sideways (without the tab bar), and beside the controls on wide screens.
@@ -484,6 +489,7 @@ separate requests. Each message gets one answer, in order:
 |---|---|
 | `{"left":40,"right":40}` | The state (see below). The command expires after 500 ms unless it is repeated |
 | `{"pan":120,"tilt":100}` | The state. Either angle can be left out; the head stays there |
+| `{"horn":true}` | The state. The horn sounds until `false`, or for 500 ms unless it is repeated |
 | `{}` | The state; just checks the connection |
 | Anything else | `{"error":"<message>"}` |
 
@@ -492,10 +498,10 @@ commands arrived after the previous one had expired, so the car would have stutt
 
 The state is `{"left":40,"right":40,"pan":120,"tilt":100,"distance_mm":532}`: what was commanded
 last, and the [distance](#distance) where the head points (`null` = no echo; missing while there is no
-reading). One message can carry both commands. An invalid message changes nothing.
+reading). One message can carry several commands. An invalid message changes nothing.
 
 A new connection takes over: the car stops, the old connection gets `{"taken_over":true}`, and its
-messages are ignored from then on. The car also stops when the driver's connection closes.
+messages are ignored from then on. The car and the horn also stop when the driver's connection closes.
 
 Browsers let any website open a WebSocket to a device in the home network, so the car compares the
 `Origin` header (the site that connects) with its own address and answers 403 to other sites.

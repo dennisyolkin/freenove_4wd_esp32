@@ -14,7 +14,7 @@ import {
 import { createHeldControl } from './heldControl'
 
 /*
- * Live driving, and turning the head on the way (see head.ts). While the driver steers, the current
+ * Live driving, with the horn, and turning the head on the way (see head.ts). While the driver steers, the current
  * command is repeated; each one expires in the car after 500 ms, so the car stops by itself if the
  * connection breaks.
  *
@@ -72,6 +72,10 @@ let unanswered: number[] = []
 let lastSent = 0
 
 const steering = createHeldControl<Steering>()
+const horn = createHeldControl<true>()
+const sounding = signal(false)
+/** The horn button or key is held, and the car sounds. */
+export const hornOn: ReadonlySignal<boolean> = sounding
 
 /** Turns steering into the speed of each side, in percent. */
 export function toSpeeds({ throttle, turn }: Steering, limit: number): WheelSpeeds {
@@ -143,7 +147,9 @@ function tick(): void {
     }
     const head = nextHeadAngles()
     const wheels = steering.value && toSpeeds(steering.value, speedLimit.value)
-    if (head || now - lastSent >= (wheels ? REPEAT_MS : CHECK_MS)) send({ ...wheels, ...head })
+    if (head || now - lastSent >= (wheels || horn.value ? REPEAT_MS : CHECK_MS)) {
+      send({ ...wheels, ...head, ...(horn.value && { horn: true }) })
+    }
   } else if (state.value === 'connecting' && document.visibilityState === 'visible') {
     if (now - since > (socket ? TIMEOUT_MS : RECONNECT_MS)) connect()
   }
@@ -192,9 +198,26 @@ export function turnHead(next: HeadMotion): void {
 
 export { letGoOfHead }
 
-/** Stop the car and the head now, and ignore the controls until the driver lets go of them. */
+/** Sound the horn until letGoOfHorn(). Like driving, it ends by itself if the connection breaks. */
+export function soundHorn(): void {
+  if (horn.value) return
+  horn.hold(true, state.value === 'ready')
+  sounding.value = horn.value !== null
+  if (horn.value) send({ horn: true })
+}
+
+export function letGoOfHorn(): void {
+  if (horn.value) send({ horn: false })
+  horn.letGo()
+  sounding.value = false
+}
+
+/** Stop the car, the head and the horn now, and ignore the controls until the driver lets go of them. */
 export function interrupt(): void {
   if (steering.value) send({ left: 0, right: 0 })
   steering.interrupt()
   interruptHead()
+  if (horn.value) send({ horn: false })
+  horn.interrupt()
+  sounding.value = false
 }

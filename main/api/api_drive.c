@@ -7,6 +7,7 @@
 #include "cJSON.h"
 #include "esp_log.h"
 
+#include "hardware/buzzer.h"
 #include "hardware/distance_monitor.h"
 #include "hardware/motors.h"
 #include "hardware/servos.h"
@@ -23,17 +24,30 @@ static const char *TAG = "api_drive";
 /* The page repeats its command every 100 ms while driving. This bridges a few slow round trips,
  * and still stops the car soon after the connection breaks. */
 #define COMMAND_MS          500
+#define HORN_HZ             1000
 #define MAX_MESSAGE         80      /* longest message accepted, in bytes */
 
 #define NO_DRIVER           -1
 
 static int s_driver = NO_DRIVER;    /* socket of the page that may drive */
 
-static void stop_motors(void)
+static bool s_horn;                 /* the driver sounded the horn and didn't end it yet */
+
+static void stop_horn(void)
+{
+    if (s_horn) { /* otherwise leave the buzzer alone: it may be playing something else */
+        s_horn = false;
+        buzzer_stop();
+    }
+}
+
+/* The driver is gone or replaced. */
+static void stop_all(void)
 {
     if (motors_ready()) {
         motors_stop();
     }
+    stop_horn();
 }
 
 static esp_err_t send_text(httpd_req_t *req, char *text)
@@ -90,7 +104,7 @@ static bool read_angle(const cJSON *message, servo_id_t servo, int *angle, bool 
 }
 
 /*
- * Run the commands in a message; driving and the head are independent of each other.
+ * Run the commands in a message; driving, the head and the horn are independent of each other.
  * Returns NULL on success, or an error message. An invalid message changes nothing.
  */
 static const char *run_message(const cJSON *message)
@@ -110,6 +124,19 @@ static const char *run_message(const cJSON *message)
     bool has_tilt = read_angle(message, SERVO_TILT, &tilt, &valid);
     if (!valid) {
         return "pan and tilt must be integers within the servo's limits";
+    }
+    const cJSON *horn = cJSON_GetObjectItemCaseSensitive(message, "horn");
+    if (horn && !cJSON_IsBool(horn)) {
+        return "horn must be true or false";
+    }
+
+    if (cJSON_IsFalse(horn)) {
+        stop_horn();
+    } else if (horn) {
+        if (buzzer_hold(HORN_HZ, COMMAND_MS) != ESP_OK) {
+            return "buzzer unavailable";
+        }
+        s_horn = true;
     }
 
     if (has_left) {
@@ -176,7 +203,7 @@ static void on_session_end(void *ctx)
 {
     if ((int)(intptr_t)ctx == s_driver) {
         s_driver = NO_DRIVER;
-        stop_motors();
+        stop_all();
         wifi_set_low_latency(false);
         ESP_LOGI(TAG, "Driver left");
     }
@@ -217,7 +244,7 @@ static esp_err_t after_handshake(httpd_req_t *req)
 {
     if (s_driver != NO_DRIVER) {
         ESP_LOGI(TAG, "New driver takes over");
-        stop_motors();
+        stop_all();
         dismiss_driver(req->handle);
     } else {
         ESP_LOGI(TAG, "Driver connected");

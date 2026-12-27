@@ -1,7 +1,17 @@
-import { letGo, letGoOfHead, steer, turnHead } from '../../state/drive'
+import {
+  driveState,
+  letGo,
+  letGoOfHead,
+  letGoOfHorn,
+  soundHorn,
+  steer,
+  turnHead,
+} from '../../state/drive'
+import { toggleLights } from '../../state/lights'
 
 /*
- * Keyboard control: the arrow keys drive, W A S D turns the head. Both act while a key is held.
+ * Keyboard control: the arrow keys drive, W A S D turns the head, H sounds the horn; all act while a
+ * key is held. L switches the lights on and off.
  * Keys are identified by their place on the keyboard (event.code), so any layout works.
  */
 
@@ -37,6 +47,9 @@ const GROUPS: KeyGroup[] = [
   },
 ]
 
+const HORN = 'KeyH'
+const LIGHTS = 'KeyL'
+
 const MODIFIERS = ['Meta', 'Control', 'Alt']
 
 const pressed = new Set<string>()
@@ -54,13 +67,20 @@ function releaseAll(): void {
   const held = GROUPS.filter(isHeld)
   pressed.clear()
   for (const group of held) group.onRelease()
+  letGoOfHorn()
 }
 
 function onKeyDown(event: KeyboardEvent): void {
   // macOS doesn't report the release of a key while Cmd is held: the car would keep driving.
   if (MODIFIERS.includes(event.key)) releaseAll()
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.code === HORN && !event.repeat) {
+    letGoOfHorn() // a fresh start, whatever happened before
+    soundHorn()
+  }
+  if (event.code === LIGHTS && !event.repeat && driveState.value === 'ready') toggleLights()
   const group = groupOf(event.code)
-  if (!group || event.metaKey || event.ctrlKey || event.altKey) return
+  if (!group) return
   // The arrow keys move a focused slider.
   if (event.target instanceof HTMLInputElement && event.code.startsWith('Arrow')) return
   event.preventDefault() // no page scrolling with the arrow keys
@@ -71,6 +91,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
+  if (event.code === HORN) letGoOfHorn()
   const group = groupOf(event.code)
   if (!group || !pressed.delete(event.code)) return
   if (isHeld(group)) move(group)

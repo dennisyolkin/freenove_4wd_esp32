@@ -1,4 +1,5 @@
 import { cameraState, startStream, stopStream } from './camera'
+import { endLights, forgetLights, restoreLights } from './lights'
 import { driveState, startDriving, stopDriving, type DriveState } from './drive'
 
 /*
@@ -18,10 +19,16 @@ export function startSession(): void {
   // subscribe(): call this for every change of the signal, outside of any component.
   stopWatching = driveState.subscribe((state) => {
     if (state === 'ready' && previous === 'connecting') {
-      if (wasReady) restartVideoAfterBreak()
+      if (wasReady) {
+        restartVideoAfterBreak()
+        restoreLights()
+      }
       wasReady = true
     }
-    if (state === 'takenOver') stopStream()
+    if (state === 'takenOver') {
+      stopStream()
+      forgetLights()
+    }
     previous = state
   })
 }
@@ -31,6 +38,7 @@ export function stopSession(): void {
   stopWatching = undefined
   stopDriving()
   stopStream()
+  endLights()
 }
 
 /** Start the video again, also when it is still waiting for pictures on a dead connection. */

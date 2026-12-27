@@ -24,6 +24,7 @@
    take what they need, the picture gets the rest. Upright phones: picture above, controls below. */
 .cockpit {
   --stick-size: min(46vw, 24dvh, 220px);
+  --side-button: 60px;
   flex: 1;
   display: grid;
   grid-template:
@@ -42,6 +43,8 @@
 
 .video {
   grid-area: video;
+  /* Room for the horn and the lights beside the picture. */
+  padding-inline: calc(var(--side-button) + var(--space-2));
   position: relative;
   min-height: 0;
   display: flex;
@@ -140,6 +143,27 @@
   grid-area: stop;
 }
 
+/* Upright phones: at the lower corners of the picture's row, above the thumbs. */
+.horn,
+.lights {
+  grid-area: video;
+  z-index: 1; /* above the joysticks' cells, which it shares on phones held sideways */
+  align-self: end;
+  width: var(--side-button);
+  height: var(--side-button);
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.lights {
+  justify-self: end;
+}
+
+.lightsOn {
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+
 .headStick,
 .driveStick {
   width: var(--stick-size);
@@ -161,10 +185,31 @@
     --stick-size: 200px;
     grid-template:
       'video status speed' 1fr
+      'video horn lights' auto
       'video look stop' auto
       'video head drive' auto
       / minmax(0, 1fr) 200px 200px;
     row-gap: var(--space-4);
+  }
+
+  .video {
+    padding-inline: 0;
+  }
+
+  .horn,
+  .lights {
+    width: auto;
+    height: auto;
+    font-size: inherit;
+  }
+
+  .horn {
+    grid-area: horn;
+  }
+
+  .lights {
+    grid-area: lights;
+    justify-self: stretch;
   }
 
   .status,
@@ -185,6 +230,29 @@
     row-gap: var(--space-1);
   }
 
+  .video {
+    padding-inline: 0;
+  }
+
+  /* Beside the joysticks, towards the picture. */
+  .horn,
+  .lights {
+    align-self: end;
+    width: var(--side-button);
+    height: var(--side-button);
+    font-size: 0.875rem;
+  }
+
+  .horn {
+    grid-area: head;
+    justify-self: end;
+  }
+
+  .lights {
+    grid-area: drive;
+    justify-self: start;
+  }
+
   .look,
   .stop {
     min-height: 40px;
@@ -202,7 +270,7 @@
 
   .headStick > div,
   .driveStick > div {
-    width: min(100cqw, 100cqh);
+    width: min(100cqw - var(--side-button) - var(--space-1), 100cqh);
     margin: 0;
   }
 

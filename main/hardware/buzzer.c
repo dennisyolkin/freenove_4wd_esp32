@@ -39,6 +39,14 @@ static esp_err_t set_tone(uint32_t freq_hz)
     return ledc_update_duty(LEDC_MODE, BOARD_BUZZER_LEDC_CHANNEL);
 }
 
+/* (Re)start the timer that ends the current note. Caller holds s_lock. */
+static void start_note_timer_locked(uint32_t duration_ms)
+{
+    esp_timer_stop(s_note_timer); /* fails harmlessly if the timer isn't running */
+    s_note_end_us = esp_timer_get_time() + (int64_t)duration_ms * 1000;
+    esp_timer_start_once(s_note_timer, (uint64_t)duration_ms * 1000);
+}
+
 /* Play note s_index, or go silent after the last one. Caller holds s_lock. */
 static void play_current_locked(void)
 {
@@ -54,8 +62,7 @@ static void play_current_locked(void)
         set_tone(0);
         return;
     }
-    s_note_end_us = esp_timer_get_time() + (int64_t)note->duration_ms * 1000;
-    esp_timer_start_once(s_note_timer, (uint64_t)note->duration_ms * 1000);
+    start_note_timer_locked(note->duration_ms);
 }
 
 /*
@@ -136,6 +143,27 @@ esp_err_t buzzer_play(const buzzer_note_t *notes, size_t count)
     s_count = count;
     s_index = 0;
     play_current_locked();
+    xSemaphoreGive(s_lock);
+    return ESP_OK;
+}
+
+esp_err_t buzzer_hold(uint16_t freq_hz, uint16_t duration_ms)
+{
+    ESP_RETURN_ON_FALSE(buzzer_ready(), ESP_ERR_INVALID_STATE, TAG, "not initialised");
+    ESP_RETURN_ON_FALSE(freq_hz >= BUZZER_FREQ_MIN_HZ && freq_hz <= BUZZER_FREQ_MAX_HZ,
+                        ESP_ERR_INVALID_ARG, TAG, "bad frequency");
+    ESP_RETURN_ON_FALSE(duration_ms >= BUZZER_NOTE_MIN_MS && duration_ms <= BUZZER_NOTE_MAX_MS,
+                        ESP_ERR_INVALID_ARG, TAG, "bad duration");
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_count == 1 && s_notes[0].freq_hz == freq_hz) {
+        start_note_timer_locked(duration_ms); /* already sounding: leave the tone alone, no click */
+    } else {
+        s_notes[0] = (buzzer_note_t){ .freq_hz = freq_hz, .duration_ms = duration_ms };
+        s_count = 1;
+        s_index = 0;
+        play_current_locked();
+    }
     xSemaphoreGive(s_lock);
     return ESP_OK;
 }

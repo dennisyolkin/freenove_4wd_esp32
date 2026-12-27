@@ -2,16 +2,21 @@ import { useEffect } from 'preact/hooks'
 import type { BatteryState, HeadAngles } from '../../api/types'
 import { CameraPicture } from '../../components/CameraPicture'
 import { Card } from '../../components/Card'
+import { HoldButton } from '../../components/HoldButton'
 import { Joystick } from '../../components/Joystick'
 import { Slider } from '../../components/Slider'
+import { TapButton } from '../../components/TapButton'
 import { cameraError, cameraState, type CameraState } from '../../state/camera'
 import {
   driveDelayMs,
   driveDistance,
   driveError,
   driveState,
+  hornOn,
   letGo,
   letGoOfHead,
+  letGoOfHorn,
+  soundHorn,
   SPEED_LIMIT,
   speedLimit,
   steer,
@@ -20,6 +25,7 @@ import {
 } from '../../state/drive'
 import { restartVideo, startSession, stopSession } from '../../state/driveSession'
 import { headAngles, lookAhead } from '../../state/head'
+import { lightsError, lightsOn, toggleLights } from '../../state/lights'
 import { CENTER_DEG } from '../../state/servos'
 import { batteryState, status } from '../../state/status'
 import { listenToDriveKeys } from './driveKeys'
@@ -53,7 +59,7 @@ function StartCard() {
       <Card title="Drive">
         <p>
           The right joystick or the arrow keys drive, the left joystick or W A S D turns the camera.
-          Letting go stops the car, and so does Esc.
+          Letting go stops the car, and so does Esc. H sounds the horn, L switches the lights.
         </p>
         <button type="button" class={styles.startButton} onClick={startSession}>
           Start driving
@@ -98,6 +104,7 @@ function Cockpit() {
         {/* With an empty battery the line above says why the car refuses to drive. */}
         {battery !== 'empty' && <ErrorText name="Driving" text={driveError.value} />}
         <ErrorText name="Video" text={cameraError.value} />
+        <ErrorText name="Lights" text={lightsError.value} />
       </div>
       <div class={styles.speed} onPointerDown={giveUpFocusAfterDrag}>
         <Slider
@@ -110,9 +117,27 @@ function Cockpit() {
           onInput={(limit) => (speedLimit.value = limit)}
         />
       </div>
-      <button type="button" class={styles.look} disabled={!ready} onClick={lookAhead}>
+      <TapButton class={styles.look} disabled={!ready} onTap={lookAhead}>
         Look ahead
-      </button>
+      </TapButton>
+      <HoldButton
+        label="Horn"
+        class={styles.horn}
+        active={hornOn.value}
+        anyFinger
+        onPress={soundHorn}
+        onRelease={letGoOfHorn}
+      >
+        Horn
+      </HoldButton>
+      <TapButton
+        class={`${styles.lights} ${lightsOn.value ? styles.lightsOn : ''}`}
+        disabled={!ready}
+        pressed={lightsOn.value}
+        onTap={toggleLights}
+      >
+        Lights
+      </TapButton>
       {state === 'takenOver' ? (
         <button type="button" class={styles.stop} onClick={startSession}>
           Take back control
