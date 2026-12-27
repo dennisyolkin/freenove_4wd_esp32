@@ -1,6 +1,7 @@
 #include "api/api_leds.h"
 
 #include "cJSON.h"
+#include "esp_check.h"
 #include "esp_log.h"
 
 #include "board.h"
@@ -138,16 +139,11 @@ static esp_err_t handle_off(httpd_req_t *req)
 
 esp_err_t api_leds_register(httpd_handle_t server)
 {
-    static const httpd_uri_t routes[] = {
-        { .uri = "/api/leds", .method = HTTP_GET, .handler = handle_get },
-        { .uri = "/api/leds", .method = HTTP_POST, .handler = handle_post },
-        { .uri = "/api/leds/off", .method = HTTP_POST, .handler = handle_off },
-    };
-    for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
-        esp_err_t err = httpd_register_uri_handler(server, &routes[i]);
-        if (err != ESP_OK) {
-            return err;
-        }
-    }
+    static const httpd_uri_t get_route = { .uri = "/api/leds", .method = HTTP_GET, .handler = handle_get };
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &get_route), TAG, "register /api/leds");
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/leds", handle_post),
+                        TAG, "register /api/leds");
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/leds/off", handle_off),
+                        TAG, "register /api/leds/off");
     return ESP_OK;
 }

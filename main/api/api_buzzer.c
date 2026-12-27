@@ -1,6 +1,7 @@
 #include "api/api_buzzer.h"
 
 #include "cJSON.h"
+#include "esp_check.h"
 #include "esp_log.h"
 
 #include "hardware/buzzer.h"
@@ -93,15 +94,9 @@ static esp_err_t handle_stop(httpd_req_t *req)
 
 esp_err_t api_buzzer_register(httpd_handle_t server)
 {
-    static const httpd_uri_t routes[] = {
-        { .uri = "/api/buzzer", .method = HTTP_POST, .handler = handle_play },
-        { .uri = "/api/buzzer/stop", .method = HTTP_POST, .handler = handle_stop },
-    };
-    for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
-        esp_err_t err = httpd_register_uri_handler(server, &routes[i]);
-        if (err != ESP_OK) {
-            return err;
-        }
-    }
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/buzzer", handle_play),
+                        TAG, "register /api/buzzer");
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/buzzer/stop", handle_stop),
+                        TAG, "register /api/buzzer/stop");
     return ESP_OK;
 }

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_check.h"
 #include "esp_log.h"
 
 #include "http/http_util.h"
@@ -129,15 +130,9 @@ static esp_err_t handle_post_stop(httpd_req_t *req)
 
 esp_err_t api_motors_register(httpd_handle_t server)
 {
-    static const httpd_uri_t routes[] = {
-        { .uri = "/api/motors", .method = HTTP_POST, .handler = handle_post_motors },
-        { .uri = "/api/motors/stop", .method = HTTP_POST, .handler = handle_post_stop },
-    };
-    for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
-        esp_err_t err = httpd_register_uri_handler(server, &routes[i]);
-        if (err != ESP_OK) {
-            return err;
-        }
-    }
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/motors", handle_post_motors),
+                        TAG, "register /api/motors");
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/motors/stop", handle_post_stop),
+                        TAG, "register /api/motors/stop");
     return ESP_OK;
 }

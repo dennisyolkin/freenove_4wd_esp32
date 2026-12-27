@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_check.h"
 #include "esp_log.h"
 
 #include "http/http_util.h"
@@ -126,15 +127,10 @@ static esp_err_t handle_post(httpd_req_t *req)
 
 esp_err_t api_matrix_register(httpd_handle_t server)
 {
-    static const httpd_uri_t routes[] = {
-        { .uri = "/api/matrix", .method = HTTP_GET, .handler = handle_get },
-        { .uri = "/api/matrix", .method = HTTP_POST, .handler = handle_post },
-    };
-    for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
-        esp_err_t err = httpd_register_uri_handler(server, &routes[i]);
-        if (err != ESP_OK) {
-            return err;
-        }
-    }
+    static const httpd_uri_t get_route = { .uri = "/api/matrix", .method = HTTP_GET, .handler = handle_get };
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &get_route),
+                        TAG, "register /api/matrix");
+    ESP_RETURN_ON_ERROR(http_register_command(server, "/api/matrix", handle_post),
+                        TAG, "register /api/matrix");
     return ESP_OK;
 }

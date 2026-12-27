@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { Agent } from 'node:http'
+import { Agent, type ClientRequest, type IncomingMessage } from 'node:http'
 import { join } from 'node:path'
 import { gzip } from 'node:zlib'
 import { promisify } from 'node:util'
@@ -9,6 +9,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 /** Car address used by the dev server proxy. Override with e.g. `CAR_URL=http://192.168.1.42 npm run dev`. */
 const carUrl = process.env.CAR_URL ?? 'http://minicar.local'
+const carOrigin = new URL(carUrl).origin
 
 /**
  * Writes a gzipped copy of index.html next to it after the build.
@@ -45,9 +46,16 @@ export default defineConfig({
       '/api': {
         target: carUrl,
         changeOrigin: true,
-        // Forward the drive WebSocket too, and name the car as its origin: it refuses other sites.
-        ws: true,
-        rewriteWsOrigin: true,
+        ws: true, // the drive WebSocket too
+        // The car refuses commands from other websites (Origin header), and this dev page counts as
+        // one. So name the car as the origin, but only for requests from the dev page itself.
+        configure(proxy) {
+          const nameCarAsOrigin = (toCar: ClientRequest, { headers }: IncomingMessage) => {
+            if (headers.origin === `http://${headers.host}`) toCar.setHeader('Origin', carOrigin)
+          }
+          proxy.on('proxyReq', nameCarAsOrigin)
+          proxy.on('proxyReqWs', nameCarAsOrigin)
+        },
         // Reuse one connection (keepAlive) over IPv4 (family 4). Otherwise every request resolves
         // minicar.local again via mDNS and tries its IPv6 link-local address first, which adds
         // ~0.5 s per request and makes the UI's link indicator meaningless.

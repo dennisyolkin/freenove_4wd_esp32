@@ -140,3 +140,30 @@ bool http_is_same_origin(httpd_req_t *req)
     const char *scheme_end = strstr(origin, "://");
     return scheme_end && strcasecmp(scheme_end + 3, host) == 0;
 }
+
+typedef esp_err_t (*handler_t)(httpd_req_t *req);
+
+/*
+ * Browsers send a POST to any address a website asks for, this car included; they only hide the
+ * answer from the website. So the car itself must refuse other websites' commands.
+ */
+static esp_err_t run_command(httpd_req_t *req)
+{
+    if (!http_is_same_origin(req)) {
+        ESP_LOGW(TAG, "Refused %s from another website", req->uri);
+        return http_send_error(req, "403 Forbidden", "only the car's own page may send commands");
+    }
+    handler_t handler = (handler_t)req->user_ctx;
+    return handler(req);
+}
+
+esp_err_t http_register_command(httpd_handle_t server, const char *uri, handler_t handler)
+{
+    const httpd_uri_t route = {
+        .uri = uri,
+        .method = HTTP_POST,
+        .handler = run_command,
+        .user_ctx = (void *)handler,
+    };
+    return httpd_register_uri_handler(server, &route); /* copies the route */
+}

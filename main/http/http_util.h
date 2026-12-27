@@ -42,3 +42,11 @@ bool http_json_int(const cJSON *obj, const char *name, int min, int max, int *va
  * Browsers name the website that made a request in the Origin header; ours matches Host.
  */
 bool http_is_same_origin(httpd_req_t *req);
+
+/**
+ * Register `handler` for POST requests to `uri`. Use this for everything that makes the car do
+ * something: requests from other websites get a 403 and never reach the handler.
+ * The handler must not use `req->user_ctx`.
+ */
+esp_err_t http_register_command(httpd_handle_t server, const char *uri,
+                                esp_err_t (*handler)(httpd_req_t *req));
