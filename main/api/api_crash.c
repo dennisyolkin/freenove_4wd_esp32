@@ -8,10 +8,12 @@
 #include "esp_check.h"
 #include "esp_core_dump.h"
 #include "esp_log.h"
+#include "esp_partition.h"
 #include "esp_private/panic_reason.h" /* PANIC_RSN_* */
 #include "xtensa/config/core.h" /* XCHAL_EXCCAUSE_NUM */
 #include "xtensa/corebits.h"    /* EXCCAUSE_* */
 
+#include "hardware/camera.h"
 #include "http/http_util.h"
 
 static const char *TAG = "api_crash";
@@ -106,9 +108,26 @@ static esp_err_t handle_get(httpd_req_t *req)
     return err;
 }
 
+/*
+ * Erase the start of the dump, with its size: without that, ESP-IDF sees no dump.
+ *
+ * Not esp_core_dump_image_erase(): it erases all 64 KB, and other code hardly runs meanwhile.
+ * The camera must be off, see camera_pause().
+ */
+static esp_err_t erase_dump(void)
+{
+    const esp_partition_t *part =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, NULL);
+    ESP_RETURN_ON_FALSE(part, ESP_ERR_NOT_FOUND, TAG, "no coredump partition");
+    ESP_RETURN_ON_ERROR(camera_pause(), TAG, "camera busy");
+    esp_err_t err = esp_partition_erase_range(part, 0, part->erase_size); /* one sector, 4 KB */
+    camera_resume();
+    return err;
+}
+
 static esp_err_t handle_clear(httpd_req_t *req)
 {
-    if (esp_core_dump_image_erase() != ESP_OK) {
+    if (erase_dump() != ESP_OK) {
         return http_send_error(req, HTTPD_500, "could not delete the crash dump");
     }
     ESP_LOGI(TAG, "Crash dump deleted");

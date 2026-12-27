@@ -488,6 +488,9 @@ idf.py -p <PORT> -b 230400 coredump-info
   may leave none either, or a garbled one.
 - The motor chip keeps its last speed during a crash, so the wheels turn until the restarted firmware
   stops them, about 2 s later. That's why the motors are initialised before the camera.
+- Erasing flash while the camera runs can restart the car (interrupt watchdog), so clearing the dump
+  pauses the camera first (`camera_pause()`). A live stream continues after about a second. OTA
+  updates will need the same.
 - The camera can get stuck in a crash and is then reported as unavailable. A restart doesn't help, since
   the ESP32 has no reset line to it: cut the power (battery and USB) for a few seconds.
 

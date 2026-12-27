@@ -16,6 +16,8 @@ static const char *TAG = "camera";
 #define FRAME_BUFFERS       2               /* one being filled by DMA while the other is read */
 #define CAMERA_IDLE_STOP_MS 30000           /* stop after this long without a capture */
 #define IDLE_CHECK_MS       1000
+#define PAUSE_WAIT_MS       1000            /* for frames being sent */
+#define PAUSE_POLL_MS       10
 /* Frames thrown away after a start while auto-exposure settles: the first two come out nearly
  * black, the third is close, and from about the fourth on the exposure is stable (~0.1 s each). */
 #define WARMUP_FRAMES       4
@@ -58,6 +60,7 @@ static const camera_config_t CONFIG = {
 static SemaphoreHandle_t s_lock;
 static bool s_available;
 static bool s_running;
+static bool s_paused; /* see camera_pause() */
 static int s_frames_out;
 static int64_t s_last_used_us;
 static const char *s_sensor_name = "unknown";
@@ -113,6 +116,17 @@ static esp_err_t stop_locked(void)
     s_running = false;
     ESP_LOGI(TAG, "stopped");
     return err;
+}
+
+/* Take s_lock for using the camera; waits while it is paused. */
+static void lock_for_use(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    while (s_paused) {
+        xSemaphoreGive(s_lock);
+        vTaskDelay(pdMS_TO_TICKS(PAUSE_POLL_MS));
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+    }
 }
 
 static void idle_task(void *arg)
@@ -174,7 +188,7 @@ esp_err_t camera_start(void)
     if (!s_available) {
         return ESP_ERR_INVALID_STATE;
     }
-    xSemaphoreTake(s_lock, portMAX_DELAY);
+    lock_for_use();
     esp_err_t err = start_locked();
     xSemaphoreGive(s_lock);
     return err;
@@ -191,12 +205,43 @@ esp_err_t camera_stop(void)
     return err;
 }
 
+esp_err_t camera_pause(void)
+{
+    if (!s_available) {
+        return ESP_OK; /* nothing can run */
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_paused = true; /* no new captures from here on */
+    esp_err_t err = stop_locked();
+    for (int waited = 0; err == ESP_ERR_INVALID_STATE && waited < PAUSE_WAIT_MS; waited += PAUSE_POLL_MS) {
+        xSemaphoreGive(s_lock); /* camera_release() needs it */
+        vTaskDelay(pdMS_TO_TICKS(PAUSE_POLL_MS));
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        err = stop_locked();
+    }
+    if (err != ESP_OK) {
+        s_paused = false;
+    }
+    xSemaphoreGive(s_lock);
+    return err == ESP_ERR_INVALID_STATE ? ESP_ERR_TIMEOUT : err;
+}
+
+void camera_resume(void)
+{
+    if (!s_available) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_paused = false; /* the next capture starts the camera again */
+    xSemaphoreGive(s_lock);
+}
+
 esp_err_t camera_capture(camera_frame_t *frame)
 {
     if (!s_available) {
         return ESP_ERR_INVALID_STATE;
     }
-    xSemaphoreTake(s_lock, portMAX_DELAY);
+    lock_for_use();
     esp_err_t err = start_locked();
     camera_fb_t *fb = NULL;
     if (err == ESP_OK) {
