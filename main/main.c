@@ -99,9 +99,6 @@ static void start_hardware(void)
     if (ir_remote_init() != ESP_OK) {
         ESP_LOGE(TAG, "IR receiver unavailable");
     }
-    if (camera_init() != ESP_OK) { /* SCCB on I2C port 1, independent of the main bus */
-        ESP_LOGE(TAG, "Camera unavailable");
-    }
 
     if (i2c_bus_init() != ESP_OK) {
         ESP_LOGE(TAG, "I2C bus could not be created");
@@ -154,7 +151,15 @@ void app_main(void)
 
     init_nvs();
     start_hardware();
-    /* Not in start_hardware(), which gives up early if the I2C bus fails. */
+    /*
+     * After the motors: looking for the camera takes 0.8 s, and after a crash the wheels keep turning
+     * until the motors are initialised. Not in start_hardware(), which gives up early if the I2C bus
+     * fails; the camera has its own (SCCB on I2C port 1).
+     */
+    if (camera_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Camera unavailable");
+    }
+    /* Not in start_hardware() for the same reason. */
     if (battery_monitor_start() != ESP_OK) {
         ESP_LOGE(TAG, "Battery protection unavailable");
     }

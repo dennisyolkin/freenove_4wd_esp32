@@ -3,6 +3,7 @@ import type {
   BuzzerNote,
   BuzzerState,
   CameraInfo,
+  CrashInfo,
   I2cScan,
   Distance,
   IrState,
@@ -74,6 +75,8 @@ function postJson<T>(path: string, body?: unknown): Promise<T> {
 export const api = {
   getStatus: () => requestJson<Status>('/api/status'),
   getSystem: () => requestJson<SystemInfo>('/api/system'),
+  getCrash: () => requestJson<CrashInfo>('/api/crash'),
+  clearCrash: () => postJson<CrashInfo>('/api/crash/clear'),
   getI2cScan: () => requestJson<I2cScan>('/api/i2c'),
   setMotors: (command: MotorCommand) => postJson<MotorsState>('/api/motors', command),
   stopMotors: () => postJson<MotorsState>('/api/motors/stop'),

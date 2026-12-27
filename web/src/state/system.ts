@@ -5,3 +5,5 @@ import { createResource } from './resource'
 export const systemInfo = createResource(api.getSystem)
 
 export const i2cScan = createResource(api.getI2cScan)
+
+export const crashInfo = createResource(api.getCrash)

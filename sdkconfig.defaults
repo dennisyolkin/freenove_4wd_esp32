@@ -28,3 +28,8 @@ CONFIG_SCCB_HARDWARE_I2C_PORT1=y
 CONFIG_HTTPD_WS_SUPPORT=y
 CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
 CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
+
+# After a crash, save the stacks and registers of all tasks to the `coredump` partition (/api/crash).
+# The dump gets its own stack, so that it also works after a stack overflow.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_STACK_SIZE=1792

@@ -20,6 +20,7 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] Wi-Fi station mode with auto-reconnect, mDNS (`minicar.local`)
   - [x] HTTP server + `/api/status`
   - [x] Commands from other websites refused
+  - [x] Crash dumps in flash (`/api/crash`)
   - [x] Web app skeleton, built and embedded by CMake
 - [ ] **Hardware drivers**
   - [x] I²C bus + boot-time chip check (`/api/i2c`)
@@ -127,7 +128,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 | `0x11000` | 4 KB | `phy_init` | RF calibration data |
 | `0x20000` | 1920 KB | `ota_0` | App slot A (USB flashing writes here) |
 | `0x200000` | 1920 KB | `ota_1` | App slot B |
-| `0x3E0000` | 64 KB | `coredump` | Crash dumps (reserved, not enabled yet) |
+| `0x3E0000` | 64 KB | `coredump` | The last [crash dump](#crash-dumps) |
 
 > [!IMPORTANT]
 > The bootloader and partition table can only be changed over USB. After changing either one,
@@ -172,6 +173,7 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_system.c/.h   # GET /api/system
+│       ├── api_crash.c/.h    # GET /api/crash, POST /api/crash/clear
 │       ├── api_i2c.c/.h      # GET /api/i2c
 │       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │       ├── api_drive.c/.h    # WebSocket /api/drive: live driving
@@ -361,6 +363,8 @@ stream stops when the tab is left and pauses while the page is hidden.
   but the ESP32 can only map 4 MB of it.
 - *Network*, *Hardware*, and *I²C devices*: the bus is scanned when the tab opens and on
   request, not continuously, since motors and servos share it.
+- *Last crash*: reason, task, build and code addresses of the last [crash](#crash-dumps), until it
+  is cleared.
 
 Data that doesn't change comes from `/api/system`, loaded when the tab opens and again after the
 car restarts or comes back online; this tab polls only `/api/status`.
@@ -395,6 +399,8 @@ over IPv4; without that, every request resolved `minicar.local` through mDNS aga
 | `GET` | `/` | Web UI (embedded, gzipped) |
 | `GET` | `/api/status` | System health: uptime, heap, Wi-Fi, battery, firmware version and partition, last reset reason |
 | `GET` | `/api/system` | Facts that only change with a restart or update: chip, flash and PSRAM size, firmware build, app slots |
+| `GET` | `/api/crash` | Summary of the last [crash](#crash-dumps), or `{"crash": null}` |
+| `POST` | `/api/crash/clear` | Delete the crash dump |
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found` and `optional`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
@@ -451,6 +457,39 @@ POST: register new commands with `http_register_command()` (`main/http/http_util
 as `curl` send no `Origin` and keep working.
 
 This isn't a login: any device on the same Wi-Fi can still control the car.
+
+### Crash dumps
+
+When the firmware crashes, ESP-IDF saves the stacks and registers of all tasks to the `coredump`
+partition (0.2–0.4 s, about 20 KB) and restarts. A new crash replaces the previous dump. `/api/crash`
+and the System tab show a summary:
+
+```json
+{"crash": {"reason": "write to an invalid address (0x00000004)", "task": "httpd", "build_id": "1f2e3d4c",
+           "backtrace": ["0x400e76e8", "0x401973e6"], "backtrace_ok": true}}
+```
+
+The first address is where it crashed, the next ones are the callers. The full dump, with function
+names and lines for every task, needs USB:
+
+```bash
+idf.py -p <PORT> -b 230400 coredump-info
+```
+
+(At the default 460800 baud, reading failed with "Corrupt data" on this car's USB adapter.)
+
+- **Read the dump before building again.** Addresses can only be translated with the `.elf` file of
+  the build that crashed, and every build replaces `build/freenove_4wd_esp32.elf`. With that file,
+  this translates the addresses from the page without USB:
+  `xtensa-esp32-elf-addr2line -pfiaC -e build/freenove_4wd_esp32.elf <addresses>`
+- The full dump isn't available over Wi-Fi: stacks can hold private data such as the Wi-Fi password.
+  The `.elf` file contains the password too, so don't share it.
+- Voltage dips and system watchdog resets leave no dump. A crash that overwrote much of the memory
+  may leave none either, or a garbled one.
+- The motor chip keeps its last speed during a crash, so the wheels turn until the restarted firmware
+  stops them, about 2 s later. That's why the motors are initialised before the camera.
+- The camera can get stuck in a crash and is then reported as unavailable. A restart doesn't help, since
+  the ESP32 has no reset line to it: cut the power (battery and USB) for a few seconds.
 
 ### Low-battery protection
 

@@ -6,6 +6,7 @@
 
 #include "api/api_buzzer.h"
 #include "api/api_camera.h"
+#include "api/api_crash.h"
 #include "api/api_distance.h"
 #include "api/api_drive.h"
 #include "api/api_ir.h"
@@ -23,7 +24,7 @@
 static const char *TAG = "http_server";
 
 /* Route slots to reserve; registering more handlers than this fails. */
-#define MAX_URI_HANDLERS 24
+#define MAX_URI_HANDLERS 28
 
 static httpd_handle_t s_server;
 
@@ -32,6 +33,7 @@ static esp_err_t register_routes(httpd_handle_t server)
     ESP_RETURN_ON_ERROR(web_ui_register(server), TAG, "register /");
     ESP_RETURN_ON_ERROR(api_status_register(server), TAG, "register /api/status");
     ESP_RETURN_ON_ERROR(api_system_register(server), TAG, "register /api/system");
+    ESP_RETURN_ON_ERROR(api_crash_register(server), TAG, "register /api/crash");
     ESP_RETURN_ON_ERROR(api_i2c_register(server), TAG, "register /api/i2c");
     ESP_RETURN_ON_ERROR(api_motors_register(server), TAG, "register /api/motors");
     ESP_RETURN_ON_ERROR(api_drive_register(server), TAG, "register /api/drive");

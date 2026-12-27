@@ -1,6 +1,7 @@
 import { CardGrid } from '../../components/Card'
 import { useResource } from '../../state/resource'
 import { systemInfo } from '../../state/system'
+import { CrashCard } from './CrashCard'
 import { FirmwareCard } from './FirmwareCard'
 import { HardwareCard } from './HardwareCard'
 import { I2cCard } from './I2cCard'
@@ -17,6 +18,7 @@ export function SystemTab() {
       <NetworkCard />
       <HardwareCard />
       <I2cCard />
+      <CrashCard />
     </CardGrid>
   )
 }

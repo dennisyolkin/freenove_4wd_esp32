@@ -210,6 +210,23 @@ export interface SystemInfo {
   slots: AppSlot[]
 }
 
+/** GET /api/crash and POST /api/crash/clear: the saved crash dump in short, or null. */
+export interface CrashInfo {
+  crash: Crash | null
+}
+
+export interface Crash {
+  /** What went wrong, in the firmware's words */
+  reason: string
+  task: string
+  /** The build that crashed; compare with SystemInfo.firmware.build_id */
+  build_id: string
+  /** Code addresses, innermost call first */
+  backtrace: string[]
+  /** False if the trace is damaged; the last addresses may be wrong then */
+  backtrace_ok: boolean
+}
+
 /** "empty": the car blocks the motors until the battery is charged. */
 export type BatteryState = 'ok' | 'low' | 'empty'
 
