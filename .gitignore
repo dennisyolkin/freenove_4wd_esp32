@@ -9,3 +9,6 @@ sdkconfig.old
 .idea/
 .DS_Store
 *.swp
+
+# Private key that signs the firmware (see README, "Updates over Wi-Fi")
+*.pem

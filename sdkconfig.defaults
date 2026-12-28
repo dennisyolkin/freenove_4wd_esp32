@@ -33,3 +33,9 @@ CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
 # The dump gets its own stack, so that it also works after a stack overflow.
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_STACK_SIZE=1792
+
+# Updates over Wi-Fi: the car only accepts firmware signed with our own key (see README). This checks
+# updates only; it is not hardware Secure Boot and changes nothing permanently in the chip.
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="ota_signing_key.pem"

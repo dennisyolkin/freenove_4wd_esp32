@@ -50,7 +50,7 @@ esp_err_t camera_stop(void);
  * Stop the camera and hold back captures until camera_resume(). Call this before erasing flash: code
  * in flash can't run meanwhile, and the camera driver, whose interrupts keep coming, then often
  * crashes the car. A live stream only pauses. Waits up to 1 s for frames being sent; on failure
- * (ESP_ERR_TIMEOUT) nothing is paused. Not for use from several tasks at once.
+ * (ESP_ERR_TIMEOUT) nothing is paused. Each successful pause needs its own resume.
  */
 esp_err_t camera_pause(void);
 void camera_resume(void);

@@ -12,6 +12,7 @@
 #include "hardware/battery_monitor.h"
 #include "http/http_util.h"
 #include "net/wifi.h"
+#include "system/firmware_update.h"
 
 /* Why the chip last (re)started — e.g. "panic" means a crash, "brownout" a voltage dip. */
 static const char *reset_reason_str(esp_reset_reason_t reason)
@@ -120,6 +121,7 @@ static void add_firmware(cJSON *root)
     cJSON_AddStringToObject(fw, "version", app->version);
     cJSON_AddStringToObject(fw, "idf", app->idf_ver);
     cJSON_AddStringToObject(fw, "partition", running ? running->label : "unknown");
+    cJSON_AddBoolToObject(fw, "confirmed", firmware_confirmed());
 }
 
 static esp_err_t handle_get_status(httpd_req_t *req)
@@ -143,6 +145,9 @@ static esp_err_t handle_get_status(httpd_req_t *req)
 
     esp_err_t err = http_send_json(req, root);
     cJSON_Delete(root); /* frees the whole tree */
+    if (err == ESP_OK) {
+        firmware_confirm(); /* someone reached the car, so the next update will work too */
+    }
     return err;
 }
 

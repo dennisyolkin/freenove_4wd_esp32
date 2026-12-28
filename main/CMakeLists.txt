@@ -22,10 +22,13 @@ idf_component_register(SRCS "main.c"
                             "hardware/light_sensor.c"
                             "hardware/leds.c"
                             "hardware/camera.c"
+                            # system/: the firmware itself
+                            "system/firmware_update.c"
                             # api/: one file per REST resource
                             "api/api_status.c"
                             "api/api_system.c"
                             "api/api_crash.c"
+                            "api/api_firmware.c"
                             "api/api_i2c.c"
                             "api/api_motors.c"
                             "api/api_drive.c"

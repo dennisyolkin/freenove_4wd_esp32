@@ -60,7 +60,7 @@ static const camera_config_t CONFIG = {
 static SemaphoreHandle_t s_lock;
 static bool s_available;
 static bool s_running;
-static bool s_paused; /* see camera_pause() */
+static int s_pauses; /* camera_pause() calls without their camera_resume() yet */
 static int s_frames_out;
 static int64_t s_last_used_us;
 static const char *s_sensor_name = "unknown";
@@ -122,7 +122,7 @@ static esp_err_t stop_locked(void)
 static void lock_for_use(void)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    while (s_paused) {
+    while (s_pauses > 0) {
         xSemaphoreGive(s_lock);
         vTaskDelay(pdMS_TO_TICKS(PAUSE_POLL_MS));
         xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -211,7 +211,7 @@ esp_err_t camera_pause(void)
         return ESP_OK; /* nothing can run */
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    s_paused = true; /* no new captures from here on */
+    s_pauses++; /* no new captures from here on */
     esp_err_t err = stop_locked();
     for (int waited = 0; err == ESP_ERR_INVALID_STATE && waited < PAUSE_WAIT_MS; waited += PAUSE_POLL_MS) {
         xSemaphoreGive(s_lock); /* camera_release() needs it */
@@ -220,7 +220,7 @@ esp_err_t camera_pause(void)
         err = stop_locked();
     }
     if (err != ESP_OK) {
-        s_paused = false;
+        s_pauses--;
     }
     xSemaphoreGive(s_lock);
     return err == ESP_ERR_INVALID_STATE ? ESP_ERR_TIMEOUT : err;
@@ -232,7 +232,7 @@ void camera_resume(void)
         return;
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    s_paused = false; /* the next capture starts the camera again */
+    s_pauses--; /* at 0, the next capture starts the camera again */
     xSemaphoreGive(s_lock);
 }
 

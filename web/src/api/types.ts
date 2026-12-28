@@ -249,6 +249,8 @@ export interface Status {
     version: string
     idf: string
     partition: string
+    /** False during the first minutes of a new version; it may still be rolled back then */
+    confirmed: boolean
   }
   reset_reason: string
 }

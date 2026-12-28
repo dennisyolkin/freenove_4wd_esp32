@@ -55,7 +55,9 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Live distance and battery
     - [x] Horn and lights
   - [ ] Behaviours tab
-- [ ] **OTA updates** — flash layout and bootloader rollback ready; update mechanism to do
+- [ ] **[Updates over Wi-Fi](#updates-over-wi-fi)** (OTA)
+  - [x] Signed updates with `tools/ota.sh`, automatic rollback
+  - [ ] Update from the System tab
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
 ## Hardware
@@ -116,8 +118,8 @@ The boot log reports each chip as found or missing (`i2c_bus` tag); `GET /api/i2
 
 ## Flash layout
 
-The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
-([`partitions.csv`](partitions.csv)), so enabling OTA later won't require re-flashing over USB:
+The 4 MB flash has two app slots for [updates over Wi-Fi](#updates-over-wi-fi)
+([`partitions.csv`](partitions.csv)):
 
 | Offset | Size | Partition | Purpose |
 |---|---|---|---|
@@ -140,7 +142,9 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 .
 ├── CMakeLists.txt        # Top-level ESP-IDF project file
 ├── sdkconfig.defaults    # Committed default configuration (sdkconfig itself is generated)
-├── partitions.csv        # Flash layout (OTA-ready)
+├── partitions.csv        # Flash layout: two app slots
+├── tools/
+│   └── ota.sh            # Build and install over Wi-Fi
 ├── main/
 │   ├── CMakeLists.txt    # Component registration for the app
 │   ├── Kconfig.projbuild # "Minicar configuration" menu (Wi-Fi, hostname)
@@ -170,10 +174,13 @@ The 4 MB flash is partitioned for over-the-air (OTA) updates from day one
 │   │   ├── light_sensor.c/.h # Photoresistors: which side is brighter
 │   │   ├── leds.c/.h         # 12 RGB LEDs: colours, brightness, lends GPIO32 to the battery ADC
 │   │   └── camera.c/.h       # OV2640 via esp32-camera: JPEG frames, starts on use, stops when idle
+│   ├── system/           # The firmware itself
+│   │   └── firmware_update.c/.h  # Writes a new version, confirms it or goes back
 │   └── api/              # One file per REST resource
 │       ├── api_status.c/.h   # GET /api/status
 │       ├── api_system.c/.h   # GET /api/system
 │       ├── api_crash.c/.h    # GET /api/crash, POST /api/crash/clear
+│       ├── api_firmware.c/.h # POST /api/firmware
 │       ├── api_i2c.c/.h      # GET /api/i2c
 │       ├── api_motors.c/.h   # POST /api/motors, /api/motors/stop
 │       ├── api_drive.c/.h    # WebSocket /api/drive: live driving
@@ -234,6 +241,18 @@ idf.py menuconfig
 Go to **Minicar configuration → Wi-Fi**, enter the SSID and password, then save and exit.
 Under **Minicar configuration → Hostname** you can change the network name (default `minicar`).
 
+### Create the signing key
+
+The car only installs updates that are signed with your key (see [Updates over Wi-Fi](#updates-over-wi-fi)),
+and the build needs it. Create it once:
+
+```bash
+python -m espsecure generate-signing-key --version 1 ota_signing_key.pem
+```
+
+Git ignores the file. **Keep a copy somewhere safe**, and don't share it: whoever has it can install
+firmware on your car. If you lose it, create a new one and flash once over USB.
+
 ### Build and flash
 
 ```bash
@@ -260,6 +279,32 @@ Then open **http://minicar.local/** in a browser.
 > answer IPv6 lookups right away; without it, macOS waits 5 s for an answer on every fresh lookup.
 > Public IPv6 addresses (SLAAC) are deliberately disabled, so the unauthenticated API is never
 > reachable from outside the local network.
+
+### Updates over Wi-Fi
+
+After the first flash over USB, this builds the firmware, installs it and waits until it runs:
+
+```bash
+tools/ota.sh
+```
+
+It takes about half a minute. Another address can follow: `tools/ota.sh 192.168.1.42`. Meanwhile the
+wheels are stopped, the camera is off, and the car answers no other requests.
+
+- **The current version stays until the new one is complete.** The new one is written to the other app
+  slot. If the upload breaks off, or the file is damaged, not signed with your key, or from another
+  project, nothing changes.
+- **A new version must prove itself.** If it restarts before anyone has read `/api/status`, or if nobody
+  does within 5 minutes, the car goes back to the previous version. The script and the web page read it
+  by themselves. `/api/status` shows this as `"confirmed"`, and no other update is accepted before.
+- **The signature protects against others on your Wi-Fi**, not against someone with a USB cable. It is
+  not hardware Secure Boot, and changes nothing permanently in the chip. Older versions with your
+  signature are accepted too.
+- The `.bin` file contains the Wi-Fi password, so don't share it. It also travels unencrypted (HTTP).
+
+> [!IMPORTANT]
+> Over USB, use `idf.py flash`, not `idf.py app-flash`. The latter only writes the first slot; if the
+> car runs from the second one, it keeps running the old version.
 
 ### Configuration
 
@@ -401,6 +446,7 @@ over IPv4; without that, every request resolved `minicar.local` through mDNS aga
 | `GET` | `/api/system` | Facts that only change with a restart or update: chip, flash and PSRAM size, firmware build, app slots |
 | `GET` | `/api/crash` | Summary of the last [crash](#crash-dumps), or `{"crash": null}` |
 | `POST` | `/api/crash/clear` | Delete the crash dump |
+| `POST` | `/api/firmware` | Install a new version; the body is the `.bin` file (see [Updates over Wi-Fi](#updates-over-wi-fi)) |
 | `GET` | `/api/i2c` | Live I²C scan: each expected chip with `found` and `optional`, plus `unexpected` addresses |
 | `POST` | `/api/motors` | Drive for a limited time, then stop automatically (see below) |
 | `POST` | `/api/motors/stop` | Stop all motors immediately |
@@ -435,7 +481,7 @@ curl http://minicar.local/api/status
   },
   "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
   "battery": { "present": true, "voltage_mv": 8100, "percent": 85, "state": "ok" },
-  "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0" },
+  "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0", "confirmed": true },
   "reset_reason": "power_on"
 }
 ```
@@ -496,8 +542,8 @@ idf.py -p <PORT> -b 230400 coredump-info
 - The motor chip keeps its last speed during a crash, so the wheels turn until the restarted firmware
   stops them, about 2 s later. That's why the motors are initialised before the camera.
 - Erasing flash while the camera runs can restart the car (interrupt watchdog), so clearing the dump
-  pauses the camera first (`camera_pause()`). A live stream continues after about a second. OTA
-  updates will need the same.
+  pauses the camera first (`camera_pause()`). A live stream continues after about a second.
+  Firmware updates do the same.
 - The camera can get stuck in a crash and is then reported as unavailable. A restart doesn't help, since
   the ESP32 has no reset line to it: cut the power (battery and USB) for a few seconds.
 

@@ -22,12 +22,12 @@ See `README.md` for the hardware list and roadmap.
 - C (ESP-IDF style): `snake_case`, 4-space indent, braces on their own line for functions.
 - One module per hardware feature / subsystem; keep `main.c` thin (init + wiring).
 - `main/` is grouped by layer: `net/` (connectivity), `http/` (server plumbing), `hardware/`
-  (this car's devices), `api/` (one `api_<resource>.c` per REST resource). Includes are written
+  (this car's devices), `system/` (the firmware itself), `api/` (one `api_<resource>.c` per REST resource). Includes are written
   from `main/`, e.g. `#include "hardware/motors.h"`; new source files are listed in `main/CMakeLists.txt`.
 - Reusable drivers go into `components/<name>/` with a public header in `include/`.
 - Log with `ESP_LOGx` and a per-file `TAG`; check errors with `ESP_ERROR_CHECK` or return `esp_err_t`.
 - No magic numbers: pins, I²C addresses and channels are named constants (or Kconfig options) in one place.
-- Secrets (Wi-Fi credentials) never go into committed files.
+- Secrets (Wi-Fi credentials, signing key) never go into committed files.
 - Web UI (once chosen): well-structured, readable source — not a single inline HTML file.
 
 ## Agreed decisions
@@ -42,8 +42,12 @@ See `README.md` for the hardware list and roadmap.
   Built into a few gzipped files and embedded into the firmware (`EMBED_FILES`);
   the web build is triggered from CMake, so `idf.py build` needs Node.js.
 - **Flash layout:** custom `partitions.csv` — two 1920 KB OTA slots (no factory app) + 64 KB coredump;
-  bootloader app rollback is enabled. When OTA is implemented, the app must call
-  `esp_ota_mark_app_valid_cancel_rollback()` once it is healthy.
+  bootloader app rollback is enabled.
+- **OTA:** the `.bin` is uploaded straight to the car (`POST /api/firmware`, `tools/ota.sh`), no update
+  server. Images are signed with `ota_signing_key.pem` (git-ignored, never commit or print it). A new
+  version is kept once `/api/status` has been read, else rolled back after 5 minutes
+  (`main/system/firmware_update.c`). Over USB use `idf.py flash`, not `app-flash`.
+- **Flash writes:** pause the camera around anything that erases flash (`camera_pause()`).
 - **Car API:** REST (`/api/...`) for one-off actions, WebSocket for live control and telemetry.
   Live control goes through `/api/drive` (`main/api/api_drive.c`, `web/src/state/drive.ts`): one driver at a
   time, commands expire after 500 ms, and connections from other websites are refused.

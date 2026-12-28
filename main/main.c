@@ -34,6 +34,7 @@
 #include "http/http_server.h"
 #include "net/discovery.h"
 #include "net/wifi.h"
+#include "system/firmware_update.h"
 
 static const char *TAG = "main";
 
@@ -149,6 +150,7 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "Starting %s", CONFIG_MINICAR_HOSTNAME);
 
+    ESP_ERROR_CHECK(firmware_update_init()); /* first: a new version may crash in the next lines */
     init_nvs();
     start_hardware();
     /*
