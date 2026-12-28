@@ -47,8 +47,8 @@ static void add_firmware(cJSON *root)
     char built[sizeof(app->date) + sizeof(app->time) + 1];
     snprintf(built, sizeof(built), "%s %s", app->date, app->time);
 
-    /* Start of the ELF file's SHA-256: differs for every build, unlike the version ("-dirty") and
-     * the date, which ESP-IDF only refreshes when it recompiles the file containing it. */
+    /* Start of the ELF file's SHA-256: differs for every build, unlike the version, which is the same
+     * for builds in the same minute. */
     char build_id[BUILD_ID_LEN + 1];
     esp_app_get_elf_sha256(build_id, sizeof(build_id));
 

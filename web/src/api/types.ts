@@ -200,10 +200,10 @@ export interface SystemInfo {
   /** 0 if the board has no PSRAM */
   psram_bytes: number
   firmware: {
+    /** Build time, e.g. "20261228-0052" */
     version: string
     /** Differs for every build */
     build_id: string
-    /** Can lag behind for uncommitted ("-dirty") builds; build_id never does */
     built: string
     idf: string
   }

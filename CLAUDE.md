@@ -47,6 +47,7 @@ See `README.md` for the hardware list and roadmap.
   server. Images are signed with `ota_signing_key.pem` (git-ignored, never commit or print it). A new
   version is kept once `/api/status` has been read, else rolled back after 5 minutes
   (`main/system/firmware_update.c`). Over USB use `idf.py flash`, not `app-flash`.
+- **Firmware version:** build time as `yyyyMMdd-hhmm`, set in the top-level `CMakeLists.txt`, not a git hash.
 - **Flash writes:** pause the camera around anything that erases flash (`camera_pause()`).
 - **Car API:** REST (`/api/...`) for one-off actions, WebSocket for live control and telemetry.
   Live control goes through `/api/drive` (`main/api/api_drive.c`, `web/src/state/drive.ts`): one driver at a

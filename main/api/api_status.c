@@ -113,7 +113,7 @@ static void add_battery(cJSON *root)
 
 static void add_firmware(cJSON *root)
 {
-    /* Embedded at build time; `version` comes from `git describe` (e.g. "e4e1e12-dirty"). */
+    /* Embedded at build time; `version` is the build time (e.g. "20261228-0052"). */
     const esp_app_desc_t *app = esp_app_get_description();
     const esp_partition_t *running = esp_ota_get_running_partition();
 

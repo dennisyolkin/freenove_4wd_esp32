@@ -306,6 +306,12 @@ wheels are stopped, the camera is off, and the car answers no other requests.
 > Over USB, use `idf.py flash`, not `idf.py app-flash`. The latter only writes the first slot; if the
 > car runs from the second one, it keeps running the old version.
 
+### Firmware version
+
+The version is the build time in local time, for example `20261228-0052` (`yyyyMMdd-hhmm`), set in the
+top-level `CMakeLists.txt`. It stays the same as long as neither the code nor the settings change.
+It doesn't say which commit was built.
+
 ### Configuration
 
 Project-wide defaults live in `sdkconfig.defaults`; personal settings (like Wi-Fi credentials)
@@ -402,7 +408,7 @@ stream stops when the tab is left and pauses while the page is hidden.
 
 - *Firmware*: version, build ID, uptime, last reset reason (crashes, hangs and voltage dips in
   red) and what the two app slots hold. The build ID is the start of the ELF file's SHA-256, so it
-  identifies the exact build; "Built" can lag behind for uncommitted (`-dirty`) builds.
+  identifies the exact build, even among several builds in the same minute.
 - *Memory*: internal RAM and PSRAM separately, because Wi-Fi, DMA and task stacks need the small
   internal RAM. The tick on the bar is the highest use since boot. The board has 8 MB of PSRAM,
   but the ESP32 can only map 4 MB of it.
@@ -481,7 +487,7 @@ curl http://minicar.local/api/status
   },
   "wifi": { "connected": true, "ssid": "HomeNet", "rssi": -58, "ip": "192.168.1.42" },
   "battery": { "present": true, "voltage_mv": 8100, "percent": 85, "state": "ok" },
-  "firmware": { "version": "e4e1e12", "idf": "v6.1", "partition": "ota_0", "confirmed": true },
+  "firmware": { "version": "20261228-0052", "idf": "v6.1", "partition": "ota_0", "confirmed": true },
   "reset_reason": "power_on"
 }
 ```
