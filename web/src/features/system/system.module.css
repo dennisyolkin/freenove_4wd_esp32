@@ -42,3 +42,29 @@
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
+
+/* Firmware update */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.primary {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.progress progress {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.progressText {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  font-variant-numeric: tabular-nums;
+}

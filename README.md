@@ -55,9 +55,9 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
     - [x] Live distance and battery
     - [x] Horn and lights
   - [ ] Behaviours tab
-- [ ] **[Updates over Wi-Fi](#updates-over-wi-fi)** (OTA)
+- [x] **[Updates over Wi-Fi](#updates-over-wi-fi)** (OTA)
   - [x] Signed updates with `tools/ota.sh`, automatic rollback
-  - [ ] Update from the System tab
+  - [x] Update from the System tab, with progress and result
 - [ ] **Autonomy** — obstacle avoidance, line tracking, self-driving algorithms
 
 ## Hardware
@@ -291,6 +291,10 @@ tools/ota.sh
 It takes about half a minute. Another address can follow: `tools/ota.sh 192.168.1.42`. Meanwhile the
 wheels are stopped, the camera is off, and the car answers no other requests.
 
+The **Firmware update** card on the System tab does the same with a file you choose, normally
+`build/freenove_4wd_esp32.bin`. It shows the version in the file before installing it, then the progress,
+and whether the new version runs or the car went back. To update from a phone, the file must be on it.
+
 - **The current version stays until the new one is complete.** The new one is written to the other app
   slot. If the upload breaks off, or the file is damaged, not signed with your key, or from another
   project, nothing changes.
@@ -409,6 +413,7 @@ stream stops when the tab is left and pauses while the page is hidden.
 - *Firmware*: version, build ID, uptime, last reset reason (crashes, hangs and voltage dips in
   red) and what the two app slots hold. The build ID is the start of the ELF file's SHA-256, so it
   identifies the exact build, even among several builds in the same minute.
+- *Firmware update*: installs a firmware file, see [Updates over Wi-Fi](#updates-over-wi-fi).
 - *Memory*: internal RAM and PSRAM separately, because Wi-Fi, DMA and task stacks need the small
   internal RAM. The tick on the bar is the highest use since boot. The board has 8 MB of PSRAM,
   but the ESP32 can only map 4 MB of it.

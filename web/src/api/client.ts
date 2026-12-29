@@ -24,6 +24,8 @@ import type {
 const REQUEST_TIMEOUT_MS = 3000
 /** A snapshot starts the camera first (~1 s) and is a bigger answer. */
 const SNAPSHOT_TIMEOUT_MS = 6000
+/** An update takes ~20-30 s, more over a weak link. */
+const UPLOAD_TIMEOUT_MS = 180_000
 
 /** Thrown for network failures, timeouts and non-2xx responses. */
 export class ApiError extends Error {
@@ -71,12 +73,38 @@ function postJson<T>(path: string, body?: unknown): Promise<T> {
   })
 }
 
+/**
+ * POST a firmware file. With XMLHttpRequest, because fetch() can't tell how much was sent.
+ * Throws an ApiError with a message for the user if the car refuses the file or the upload fails.
+ */
+function uploadFirmware(data: ArrayBuffer, onProgress: (sentBytes: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const upload = new XMLHttpRequest()
+    const fail = (message: string) => reject(new ApiError(message, upload.status || undefined))
+
+    upload.open('POST', '/api/firmware')
+    upload.setRequestHeader('Content-Type', 'application/octet-stream')
+    upload.responseType = 'json'
+    upload.timeout = UPLOAD_TIMEOUT_MS
+    upload.upload.onprogress = (event) => onProgress(event.loaded)
+    upload.onload = () => {
+      if (upload.status === 200) return resolve()
+      const body = upload.response as { error?: string } | null
+      fail(`The car refused it: ${body?.error ?? `HTTP ${upload.status}`}.`)
+    }
+    upload.onerror = () => fail('The connection to the car broke off.')
+    upload.ontimeout = () => fail('The car took too long to answer.')
+    upload.send(data)
+  })
+}
+
 /** All calls to the car go through this object. */
 export const api = {
   getStatus: () => requestJson<Status>('/api/status'),
   getSystem: () => requestJson<SystemInfo>('/api/system'),
   getCrash: () => requestJson<CrashInfo>('/api/crash'),
   clearCrash: () => postJson<CrashInfo>('/api/crash/clear'),
+  uploadFirmware,
   getI2cScan: () => requestJson<I2cScan>('/api/i2c'),
   setMotors: (command: MotorCommand) => postJson<MotorsState>('/api/motors', command),
   stopMotors: () => postJson<MotorsState>('/api/motors/stop'),
