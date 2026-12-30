@@ -35,7 +35,7 @@ static const char *TAG = "nec_rx";
 #define REPEAT_SYMBOLS      2           /* leader (9 + 2.25 ms) + end burst */
 #define REPEAT_WINDOW_US    250000      /* a repeat must follow the last frame/repeat within this */
 
-#define TASK_STACK          3072
+#define TASK_STACK          4096    /* the callback runs on it too, down to the I2C driver */
 #define TASK_PRIORITY       5
 
 typedef struct {

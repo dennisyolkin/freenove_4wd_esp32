@@ -22,6 +22,8 @@ idf_component_register(SRCS "main.c"
                             "hardware/light_sensor.c"
                             "hardware/leds.c"
                             "hardware/camera.c"
+                            # control/: decides what the car does
+                            "control/remote_control.c"
                             # system/: the firmware itself
                             "system/firmware_update.c"
                             # api/: one file per REST resource

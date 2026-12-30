@@ -1,6 +1,7 @@
 #include "hardware/motors.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "esp_check.h"
 #include "esp_log.h"
@@ -68,6 +69,14 @@ static bool is_moving(const int speeds[MOTOR_COUNT])
     return false;
 }
 
+/* (Re)arm the auto-stop timer. Caller holds s_lock. */
+static void start_stop_timer_locked(uint32_t duration_ms)
+{
+    esp_timer_stop(s_stop_timer); /* fails harmlessly if the timer isn't running */
+    s_deadline_us = esp_timer_get_time() + (int64_t)duration_ms * 1000;
+    esp_timer_start_once(s_stop_timer, (uint64_t)duration_ms * 1000);
+}
+
 /* Apply speeds to all motors and (re)arm the auto-stop timer. Caller holds s_lock. */
 static esp_err_t apply_locked(const int speeds[MOTOR_COUNT], uint32_t duration_ms)
 {
@@ -81,10 +90,10 @@ static esp_err_t apply_locked(const int speeds[MOTOR_COUNT], uint32_t duration_m
         s_speeds[i] = speeds[i];
     }
 
-    esp_timer_stop(s_stop_timer); /* fails harmlessly if the timer isn't running */
     if (is_moving(speeds)) {
-        s_deadline_us = esp_timer_get_time() + (int64_t)duration_ms * 1000;
-        esp_timer_start_once(s_stop_timer, (uint64_t)duration_ms * 1000);
+        start_stop_timer_locked(duration_ms);
+    } else {
+        esp_timer_stop(s_stop_timer);
     }
 
     if (result != ESP_OK) {
@@ -177,6 +186,23 @@ esp_err_t motors_set_sides(int left, int right, uint32_t duration_ms)
 {
     const int speeds[MOTOR_COUNT] = { left, left, right, right };
     return apply(speeds, duration_ms);
+}
+
+esp_err_t motors_extend_sides(int left, int right, uint32_t duration_ms)
+{
+    ESP_RETURN_ON_FALSE(motors_ready(), ESP_ERR_INVALID_STATE, TAG, "not initialised");
+    ESP_RETURN_ON_FALSE(duration_ms > 0 && duration_ms <= MOTORS_DURATION_MAX_MS, ESP_ERR_INVALID_ARG,
+                        TAG, "duration out of range");
+    const int speeds[MOTOR_COUNT] = { left, left, right, right };
+
+    /* Compared under the lock: nobody can stop the car between the check and the extension. */
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool same = is_moving(speeds) && memcmp(speeds, s_speeds, sizeof(s_speeds)) == 0;
+    if (same) {
+        start_stop_timer_locked(duration_ms); /* the wheels already turn: nothing to write */
+    }
+    xSemaphoreGive(s_lock);
+    return same ? ESP_OK : ESP_ERR_INVALID_STATE;
 }
 
 esp_err_t motors_set_wheel(motor_id_t wheel, int speed, uint32_t duration_ms)

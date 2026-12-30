@@ -2,7 +2,7 @@
  * Freenove 4WD Car (ESP32) firmware — entry point.
  *
  * main.c only initialises shared system services and wires modules together;
- * the actual functionality lives in its own modules (net/, http/, hardware/, api/).
+ * the actual functionality lives in its own modules (net/, http/, hardware/, control/, system/, api/).
  */
 
 #include <stdbool.h>
@@ -16,6 +16,7 @@
 #include "pca9685.h"
 
 #include "board.h"
+#include "control/remote_control.h"
 #include "hardware/adc1.h"
 #include "hardware/battery.h"
 #include "hardware/battery_monitor.h"
@@ -165,5 +166,6 @@ void app_main(void)
     if (battery_monitor_start() != ESP_OK) {
         ESP_LOGE(TAG, "Battery protection unavailable");
     }
+    remote_control_start(); /* before the network: the remote works without it */
     start_networking();
 }

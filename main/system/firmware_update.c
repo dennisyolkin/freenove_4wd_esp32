@@ -23,6 +23,7 @@ static const char *TAG = "firmware";
 
 static TaskHandle_t s_probation_task; /* NULL unless on probation */
 static volatile bool s_confirmed = true;
+static volatile bool s_updating;
 static esp_ota_handle_t s_ota;
 
 /* Saving the decision erases a sector of flash, so the camera must be off (see camera_pause()). */
@@ -129,17 +130,29 @@ esp_err_t firmware_begin(void)
     const esp_partition_t *slot = esp_ota_get_next_update_partition(NULL);
     ESP_RETURN_ON_FALSE(slot, ESP_ERR_NOT_FOUND, TAG, "no free app slot");
 
+    s_updating = true; /* before stopping: nothing may start the wheels again */
     motors_stop();
     buzzer_stop();
-    ESP_RETURN_ON_ERROR(camera_pause(), TAG, "camera busy");
+    esp_err_t err = camera_pause();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Camera busy");
+        s_updating = false;
+        return err;
+    }
     /* Sequential: each 4 KB is erased just before it is written, instead of 1.9 MB up front. */
-    esp_err_t err = esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &s_ota);
+    err = esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &s_ota);
     if (err != ESP_OK) {
         camera_resume();
+        s_updating = false;
         return err;
     }
     ESP_LOGI(TAG, "Writing a new version to %s", slot->label);
     return ESP_OK;
+}
+
+bool firmware_updating(void)
+{
+    return s_updating;
 }
 
 esp_err_t firmware_write(const void *data, size_t len)
@@ -157,6 +170,7 @@ esp_err_t firmware_finish(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "New version refused: %s", esp_err_to_name(err));
         camera_resume();
+        s_updating = false;
     }
     return err;
 }
@@ -165,4 +179,5 @@ void firmware_abort(void)
 {
     esp_ota_abort(s_ota);
     camera_resume();
+    s_updating = false;
 }

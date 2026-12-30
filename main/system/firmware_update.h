@@ -43,6 +43,8 @@ size_t firmware_max_size(void);
  * After a successful finish() the new version starts with the next restart; the camera stays off.
  */
 esp_err_t firmware_begin(void);
+/** True from begin() until abort(), a failed finish() or the restart. Don't start any movement then. */
+bool firmware_updating(void);
 esp_err_t firmware_write(const void *data, size_t len);
 /** ESP_ERR_OTA_VALIDATE_FAILED: the image is damaged, or not signed with our key. */
 esp_err_t firmware_finish(void);

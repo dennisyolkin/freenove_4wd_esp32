@@ -44,6 +44,12 @@ esp_err_t motors_set_blocked(bool blocked);
 /** Drive the left (M1, M2) and right (M3, M4) sides for `duration_ms`, then stop. */
 esp_err_t motors_set_sides(int left, int right, uint32_t duration_ms);
 
+/**
+ * Keep driving like this for another `duration_ms`, but only if the car still does. If it was stopped
+ * or got another command meanwhile, nothing changes and the result is ESP_ERR_INVALID_STATE.
+ */
+esp_err_t motors_extend_sides(int left, int right, uint32_t duration_ms);
+
 /** Drive a single wheel for `duration_ms`, all other wheels stopped. For diagnostics. */
 esp_err_t motors_set_wheel(motor_id_t wheel, int speed, uint32_t duration_ms);
 

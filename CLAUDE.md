@@ -22,7 +22,7 @@ See `README.md` for the hardware list and roadmap.
 - C (ESP-IDF style): `snake_case`, 4-space indent, braces on their own line for functions.
 - One module per hardware feature / subsystem; keep `main.c` thin (init + wiring).
 - `main/` is grouped by layer: `net/` (connectivity), `http/` (server plumbing), `hardware/`
-  (this car's devices), `system/` (the firmware itself), `api/` (one `api_<resource>.c` per REST resource). Includes are written
+  (this car's devices), `control/` (decides what the car does), `system/` (the firmware itself), `api/` (one `api_<resource>.c` per REST resource). Includes are written
   from `main/`, e.g. `#include "hardware/motors.h"`; new source files are listed in `main/CMakeLists.txt`.
 - Reusable drivers go into `components/<name>/` with a public header in `include/`.
 - Log with `ESP_LOGx` and a per-file `TAG`; check errors with `ESP_ERROR_CHECK` or return `esp_err_t`.

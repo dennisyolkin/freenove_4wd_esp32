@@ -36,9 +36,9 @@ Custom firmware for the [Freenove 4WD Car Kit for ESP32](https://github.com/Free
   - [x] WS2812 RGB LEDs (`/api/leds`, shares GPIO32 with the battery reading)
   - [x] Camera snapshots (`/api/camera.jpg`)
   - [x] Camera live stream (`/api/camera/stream`, MJPEG)
-- [ ] **IR remote** — drive the car with the included IR remote control
+- [x] **[IR remote](#ir-remote)** — drive the car with the included IR remote control
   - [x] Receive and decode keys (`/api/ir`)
-  - [ ] Key actions: driving, servos, horn
+  - [x] Key actions: driving, servos, horn
 - [ ] **Web UI** — works on desktop and phone browsers
   - [x] App shell: tabs, status bar (link, Wi-Fi, battery), emergency stop, offline banner
   - [x] System tab: firmware, memory, network and hardware details, I²C scan
@@ -170,10 +170,12 @@ The 4 MB flash has two app slots for [updates over Wi-Fi](#updates-over-wi-fi)
 │   │   ├── battery_monitor.c/.h  # Low-battery protection: warns, then blocks the motors
 │   │   ├── ultrasonic.c/.h   # Distance in mm: ping spacing, median of several pings
 │   │   ├── distance_monitor.c/.h  # Measures the distance in the background, while someone asks
-│   │   ├── ir_remote.c/.h    # Kit remote: key table, last key received
+│   │   ├── ir_remote.c/.h    # Kit remote: key table, reports keys, last key received
 │   │   ├── light_sensor.c/.h # Photoresistors: which side is brighter
 │   │   ├── leds.c/.h         # 12 RGB LEDs: colours, brightness, lends GPIO32 to the battery ADC
 │   │   └── camera.c/.h       # OV2640 via esp32-camera: JPEG frames, starts on use, stops when idle
+│   ├── control/          # Decides what the car does
+│   │   └── remote_control.c/.h  # IR remote: which key does what
 │   ├── system/           # The firmware itself
 │   │   └── firmware_update.c/.h  # Writes a new version, confirms it or goes back
 │   └── api/              # One file per REST resource
@@ -795,6 +797,29 @@ The camera sits sideways on the head: the picture must be turned **90° clockwis
 does the rotation. `BOARD_CAMERA_VFLIP` / `HMIRROR` in `board.h` are verified for this mounting.
 
 ### IR remote
+
+The remote controls the car while a key is held, also without Wi-Fi:
+
+| Key | Action |
+|---|---|
+| + / – | Drive forward / backward |
+| \|◀◀ / ▶▶\| | Turn left / right on the spot |
+| 2 / 8 | Head up / down |
+| 4 / 6 | Head left / right |
+| 5 | Centre the head |
+| C | Horn |
+
+- The remote sends one key at a time, so the car can't drive and move its head at once.
+- Each signal lasts 250 ms (`SIGNAL_MS`), so the car stops soon after the key is released or the
+  receiver loses sight of the remote. One lost repeat makes no difference.
+- A repeat only continues a movement that is still running (`motors_extend_sides()`). After the
+  emergency stop on the page, or when the page takes over, the key must be pressed again.
+- Whoever steers on the page has priority: the page repeats its command every 100 ms, so the remote
+  is not an emergency stop for it.
+- The remote is ignored while a new firmware version is being written.
+- NEC has no pairing: any other remote with address 0x00 and the same codes controls the car too.
+
+Keys, speed and step size are set in `main/control/remote_control.c`.
 
 The IR receiver strips the 38 kHz carrier; the ESP32's RMT peripheral records the burst and gap
 lengths, and `nec_rx` decodes NEC frames (leader + address, ~address, command, ~command, LSB

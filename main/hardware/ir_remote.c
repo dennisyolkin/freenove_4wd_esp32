@@ -20,19 +20,20 @@ static const char *TAG = "ir_remote";
 typedef struct {
     uint8_t command;
     const char *name;
-} key_name_t;
+} key_info_t;
 
-static const key_name_t KEYS[] = {
-    { 0x45, "power" }, { 0x47, "menu" },
-    { 0x44, "test" },  { 0x40, "plus" },  { 0x43, "back" },
-    { 0x07, "prev" },  { 0x15, "play" },  { 0x09, "next" },
-    { 0x16, "0" },     { 0x19, "minus" }, { 0x0D, "c" },
-    { 0x0C, "1" },     { 0x18, "2" },     { 0x5E, "3" },
-    { 0x08, "4" },     { 0x1C, "5" },     { 0x5A, "6" },
-    { 0x42, "7" },     { 0x52, "8" },     { 0x4A, "9" },
+static const key_info_t KEYS[IR_KEY_COUNT] = {
+    [IR_KEY_POWER] = { 0x45, "power" }, [IR_KEY_MENU]  = { 0x47, "menu" },
+    [IR_KEY_TEST]  = { 0x44, "test" },  [IR_KEY_PLUS]  = { 0x40, "plus" },  [IR_KEY_BACK] = { 0x43, "back" },
+    [IR_KEY_PREV]  = { 0x07, "prev" },  [IR_KEY_PLAY]  = { 0x15, "play" },  [IR_KEY_NEXT] = { 0x09, "next" },
+    [IR_KEY_0]     = { 0x16, "0" },     [IR_KEY_MINUS] = { 0x19, "minus" }, [IR_KEY_C]    = { 0x0D, "c" },
+    [IR_KEY_1]     = { 0x0C, "1" },     [IR_KEY_2]     = { 0x18, "2" },     [IR_KEY_3]    = { 0x5E, "3" },
+    [IR_KEY_4]     = { 0x08, "4" },     [IR_KEY_5]     = { 0x1C, "5" },     [IR_KEY_6]    = { 0x5A, "6" },
+    [IR_KEY_7]     = { 0x42, "7" },     [IR_KEY_8]     = { 0x52, "8" },     [IR_KEY_9]    = { 0x4A, "9" },
 };
 
 static bool s_ready;
+static volatile ir_remote_callback_t s_callback; /* NULL: nobody is interested */
 static portMUX_TYPE s_spinlock = portMUX_INITIALIZER_UNLOCKED; /* guards the fields below */
 static bool s_have_last;
 static uint16_t s_address;      /* last key press */
@@ -41,21 +42,23 @@ static uint32_t s_repeats;      /* repeat codes since that press */
 static int64_t s_last_us;       /* time of the last signal (press or repeat) */
 static uint32_t s_presses;
 
-static const char *key_name(uint16_t address, uint8_t command)
+/* Which button sends this? False for unknown codes and other remotes. */
+static bool find_key(uint16_t address, uint8_t command, ir_key_t *key)
 {
     if (address != BOARD_IR_REMOTE_ADDRESS) {
-        return NULL;
+        return false;
     }
-    for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
+    for (int i = 0; i < IR_KEY_COUNT; i++) {
         if (KEYS[i].command == command) {
-            return KEYS[i].name;
+            *key = i;
+            return true;
         }
     }
-    return NULL;
+    return false;
 }
 
 /* Called from the receiver's task for every frame and repeat code. */
-static void on_key(const nec_rx_event_t *event, void *ctx)
+static void on_signal(const nec_rx_event_t *event, void *ctx)
 {
     taskENTER_CRITICAL(&s_spinlock);
     if (event->repeat) {
@@ -70,15 +73,21 @@ static void on_key(const nec_rx_event_t *event, void *ctx)
     s_have_last = true;
     taskEXIT_CRITICAL(&s_spinlock);
 
+    ir_key_t key;
+    bool known = find_key(event->address, event->command, &key);
     if (!event->repeat) {
-        const char *name = key_name(event->address, event->command);
-        ESP_LOGI(TAG, "Key %s (address 0x%02X, command 0x%02X)", name ? name : "?", event->address, event->command);
+        ESP_LOGI(TAG, "Key %s (address 0x%02X, command 0x%02X)", known ? KEYS[key].name : "?",
+                 event->address, event->command);
+    }
+    ir_remote_callback_t callback = s_callback;
+    if (known && callback) {
+        callback(key, event->repeat);
     }
 }
 
 esp_err_t ir_remote_init(void)
 {
-    const nec_rx_config_t config = { .gpio = BOARD_IR_GPIO, .callback = on_key };
+    const nec_rx_config_t config = { .gpio = BOARD_IR_GPIO, .callback = on_signal };
     ESP_RETURN_ON_ERROR(nec_rx_start(&config), TAG, "NEC receiver");
     s_ready = true;
     ESP_LOGI(TAG, "Ready (GPIO%d)", BOARD_IR_GPIO);
@@ -88,6 +97,11 @@ esp_err_t ir_remote_init(void)
 bool ir_remote_ready(void)
 {
     return s_ready;
+}
+
+void ir_remote_on_key(ir_remote_callback_t callback)
+{
+    s_callback = callback;
 }
 
 bool ir_remote_last(ir_remote_key_t *key, uint32_t *presses)
@@ -109,7 +123,8 @@ bool ir_remote_last(ir_remote_key_t *key, uint32_t *presses)
     }
     key->address = address;
     key->command = command;
-    key->key = key_name(address, command);
+    ir_key_t id;
+    key->key = find_key(address, command, &id) ? KEYS[id].name : NULL;
     key->repeats = repeats;
     key->age_ms = (uint32_t)((esp_timer_get_time() - last_us) / 1000);
     return true;
