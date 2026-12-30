@@ -194,7 +194,8 @@ The 4 MB flash has two app slots for [updates over Wi-Fi](#updates-over-wi-fi)
 │       ├── api_ir.c/.h       # GET /api/ir
 │       ├── api_light.c/.h    # GET /api/light
 │       ├── api_leds.c/.h     # GET/POST /api/leds, POST /api/leds/off
-│       ├── api_camera.c/.h   # GET /api/camera, /api/camera.jpg
+│       ├── api_camera.c/.h   # GET /api/camera
+│       ├── api_camera_snapshot.c/.h  # GET /api/camera.jpg (own task)
 │       └── api_camera_stream.c/.h  # GET /api/camera/stream (MJPEG, own task)
 ├── components/
 │   ├── hcsr04/           # Reusable HC-SR04 ultrasonic driver (MCPWM capture)
@@ -761,6 +762,11 @@ after that take ~0.1 s.
 curl http://minicar.local/api/camera     # {"sensor": "OV2640", "running": false, "streaming": false, ...}
 curl -o frame.jpg http://minicar.local/api/camera.jpg
 ```
+
+Taking and sending a picture can take seconds, so it runs in its own `cam_snapshot` task: the web
+server keeps answering meanwhile, above all the emergency stop. The picture is copied out of the
+camera's frame buffer before it is sent, so a slow client can't hold up the stream. Snapshots are
+served one after the other; with three under way, a fourth gets a 503.
 
 **Live stream.** `http://minicar.local/api/camera/stream` plays in a browser tab or an
 `<img src="/api/camera/stream">`. It is MJPEG: one HTTP response that never ends

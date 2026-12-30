@@ -40,6 +40,7 @@ esp_err_t camera_init(void);
 
 /* True if a sensor was detected at init; the camera may still be stopped. */
 bool camera_available(void);
+/* Never waits, not even while the camera is starting. */
 esp_err_t camera_get_info(camera_info_t *info);
 
 /* Explicit control. Both are idempotent; stop fails while a frame is held (ESP_ERR_INVALID_STATE). */

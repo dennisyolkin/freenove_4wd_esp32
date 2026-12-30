@@ -53,7 +53,7 @@ static const camera_config_t CONFIG = {
 };
 
 /*
- * State, guarded by s_lock: an HTTP handler may capture while the idle task wants to stop.
+ * State, guarded by s_lock (except in camera_get_info()): an HTTP task may capture while the idle task wants to stop.
  * A frame being sent still lives in the driver's buffer, so the camera must not stop while
  * s_frames_out > 0.
  */
@@ -168,8 +168,13 @@ esp_err_t camera_get_info(camera_info_t *info)
     if (!s_available) {
         return ESP_ERR_INVALID_STATE;
     }
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-    /* While stopped there is no sensor to ask: report the configuration it will start with. */
+    /*
+     * Without s_lock, which is held for about a second while the camera starts: the web server's task
+     * asks this. Only two values here ever change, each is read in one piece, and they don't
+     * depend on each other.
+     *
+     * While stopped there is no sensor to ask: report the configuration it will start with.
+     */
     *info = (camera_info_t){
         .sensor = s_sensor_name,
         .running = s_running,
@@ -179,7 +184,6 @@ esp_err_t camera_get_info(camera_info_t *info)
         .vflip = BOARD_CAMERA_VFLIP,
         .hmirror = BOARD_CAMERA_HMIRROR,
     };
-    xSemaphoreGive(s_lock);
     return ESP_OK;
 }
 

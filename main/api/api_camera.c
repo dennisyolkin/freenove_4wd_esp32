@@ -3,6 +3,7 @@
 #include "cJSON.h"
 #include "esp_check.h"
 
+#include "api/api_camera_snapshot.h"
 #include "api/api_camera_stream.h"
 #include "hardware/camera.h"
 #include "http/http_util.h"
@@ -35,30 +36,9 @@ static esp_err_t handle_info(httpd_req_t *req)
     return err;
 }
 
-static esp_err_t handle_snapshot(httpd_req_t *req)
-{
-    if (!camera_available()) {
-        return http_send_error(req, HTTPD_503, "camera unavailable");
-    }
-
-    camera_frame_t frame;
-    esp_err_t err = camera_capture(&frame); /* starts the camera first if it is stopped */
-    if (err != ESP_OK) {
-        return http_send_error(req, HTTPD_500, esp_err_to_name(err));
-    }
-
-    /* The JPEG is sent straight from the PSRAM frame buffer (no copy), which is why the frame
-     * is only released after httpd_resp_send() has handed all bytes to the TCP stack. */
-    httpd_resp_set_type(req, "image/jpeg");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    err = httpd_resp_send(req, (const char *)frame.data, frame.len);
-    camera_release(&frame);
-    return err;
-}
-
 esp_err_t api_camera_register(httpd_handle_t server)
 {
     ESP_RETURN_ON_ERROR(http_register_get(server, "/api/camera", handle_info), TAG, "register /api/camera");
-    ESP_RETURN_ON_ERROR(http_register_get(server, "/api/camera.jpg", handle_snapshot), TAG, "register /api/camera.jpg");
+    ESP_RETURN_ON_ERROR(api_camera_snapshot_register(server), TAG, "register /api/camera.jpg");
     return api_camera_stream_register(server);
 }
